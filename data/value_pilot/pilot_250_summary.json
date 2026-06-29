@@ -1,0 +1,79 @@
+{
+  "pilot_version": "v1",
+  "random_seed": 42,
+  "total_samples": 250,
+  "dataset_distribution": {
+    "QCalEval": 50,
+    "ScienceQA": 50,
+    "ChartQA": 50,
+    "PlotQA": 50,
+    "MathVista": 50
+  },
+  "domain_distribution": {
+    "science_education": 50,
+    "chart_reasoning": 50,
+    "plot_reasoning": 50,
+    "unknown": 50,
+    "quantum_physics": 25,
+    "general_science": 21,
+    "quantum_calibration": 2,
+    "engineering_calibration": 2
+  },
+  "task_distribution": {
+    "science_visual_qa": 50,
+    "plot_data_extraction": 50,
+    "unknown": 50,
+    "experiment_status": 12,
+    "chart_comparison": 11,
+    "chart_fact_verification": 11,
+    "chart_numeric_qa": 11,
+    "chart_qa": 10,
+    "fit_assessment": 9,
+    "scientific_reasoning": 9,
+    "figure_description": 7,
+    "chart_trend_analysis": 7,
+    "parameter_extraction": 6,
+    "trend_analysis": 6,
+    "experiment_status_decision": 1
+  },
+  "difficulty_distribution": {
+    "unknown": 100,
+    "hard": 78,
+    "easy": 37,
+    "medium": 35
+  },
+  "image_type_distribution": {
+    "unknown": 100,
+    "scatter_plot": 50,
+    "chart": 50,
+    "educational_image": 37,
+    "map": 13
+  },
+  "ability_distribution": {
+    "data_extraction": 93,
+    "plot_understanding": 81,
+    "chart_understanding": 63,
+    "science_knowledge": 50,
+    "visual_reasoning": 50,
+    "question_answering": 50,
+    "visual_question_answering": 50,
+    "structural_parsing": 50,
+    "visual_grounding": 50,
+    "scientific_reasoning": 37,
+    "numerical_reasoning": 37,
+    "trend_analysis": 22,
+    "experiment_diagnosis": 13,
+    "scientific_figure_understanding": 13,
+    "map_understanding": 13,
+    "spatial_reasoning": 13,
+    "data_interpretation": 13,
+    "status_classification": 12,
+    "chart_fact_verification": 11,
+    "numerical_comparison": 11,
+    "fit_assessment": 9,
+    "experiment_understanding": 9,
+    "visual_description": 7,
+    "parameter_extraction": 6,
+    "decision_making": 1
+  }
+}
