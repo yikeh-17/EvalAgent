@@ -1,0 +1,293 @@
+{
+  "input_file": "/home/tju/academic_benchmark_retrieval/data/judging/pilot_250_final_judged.jsonl",
+  "output_file": "/home/tju/academic_benchmark_retrieval/data/evaluation_value/pilot_250_evaluation_value.jsonl",
+  "formula": "p_i = correct_model_count / valid_model_count; V_i = 4 * p_i * (1 - p_i)",
+  "overall": {
+    "sample_count": 250,
+    "valid_value_sample_count": 250,
+    "excluded_sample_count": 0,
+    "mean_pass_rate": 0.634,
+    "median_pass_rate": 1.0,
+    "mean_evaluation_value": 0.19,
+    "median_evaluation_value": 0.0,
+    "min_evaluation_value": 0.0,
+    "max_evaluation_value": 1.0,
+    "high_value_sample_count": 56,
+    "zero_value_sample_count": 194,
+    "evaluation_value_distribution": {
+      "0.0": 194,
+      "0.75": 34,
+      "1.0": 22
+    },
+    "valid_model_count_distribution": {
+      "4": 250
+    }
+  },
+  "by_dataset": {
+    "ChartQA": {
+      "sample_count": 50,
+      "valid_value_sample_count": 50,
+      "excluded_sample_count": 0,
+      "mean_pass_rate": 0.84,
+      "median_pass_rate": 1.0,
+      "mean_evaluation_value": 0.16,
+      "median_evaluation_value": 0.0,
+      "min_evaluation_value": 0.0,
+      "max_evaluation_value": 1.0,
+      "high_value_sample_count": 9,
+      "zero_value_sample_count": 41,
+      "evaluation_value_distribution": {
+        "0.0": 41,
+        "0.75": 4,
+        "1.0": 5
+      },
+      "valid_model_count_distribution": {
+        "4": 50
+      }
+    },
+    "MathVista": {
+      "sample_count": 50,
+      "valid_value_sample_count": 50,
+      "excluded_sample_count": 0,
+      "mean_pass_rate": 0.8,
+      "median_pass_rate": 1.0,
+      "mean_evaluation_value": 0.24,
+      "median_evaluation_value": 0.0,
+      "min_evaluation_value": 0.0,
+      "max_evaluation_value": 1.0,
+      "high_value_sample_count": 14,
+      "zero_value_sample_count": 36,
+      "evaluation_value_distribution": {
+        "0.0": 36,
+        "0.75": 8,
+        "1.0": 6
+      },
+      "valid_model_count_distribution": {
+        "4": 50
+      }
+    },
+    "PlotQA": {
+      "sample_count": 50,
+      "valid_value_sample_count": 50,
+      "excluded_sample_count": 0,
+      "mean_pass_rate": 0.0,
+      "median_pass_rate": 0.0,
+      "mean_evaluation_value": 0.0,
+      "median_evaluation_value": 0.0,
+      "min_evaluation_value": 0.0,
+      "max_evaluation_value": 0.0,
+      "high_value_sample_count": 0,
+      "zero_value_sample_count": 50,
+      "evaluation_value_distribution": {
+        "0.0": 50
+      },
+      "valid_model_count_distribution": {
+        "4": 50
+      }
+    },
+    "QCalEval": {
+      "sample_count": 50,
+      "valid_value_sample_count": 50,
+      "excluded_sample_count": 0,
+      "mean_pass_rate": 0.645,
+      "median_pass_rate": 0.75,
+      "mean_evaluation_value": 0.425,
+      "median_evaluation_value": 0.375,
+      "min_evaluation_value": 0.0,
+      "max_evaluation_value": 1.0,
+      "high_value_sample_count": 25,
+      "zero_value_sample_count": 25,
+      "evaluation_value_distribution": {
+        "0.0": 25,
+        "0.75": 15,
+        "1.0": 10
+      },
+      "valid_model_count_distribution": {
+        "4": 50
+      }
+    },
+    "ScienceQA": {
+      "sample_count": 50,
+      "valid_value_sample_count": 50,
+      "excluded_sample_count": 0,
+      "mean_pass_rate": 0.885,
+      "median_pass_rate": 1.0,
+      "mean_evaluation_value": 0.125,
+      "median_evaluation_value": 0.0,
+      "min_evaluation_value": 0.0,
+      "max_evaluation_value": 1.0,
+      "high_value_sample_count": 8,
+      "zero_value_sample_count": 42,
+      "evaluation_value_distribution": {
+        "0.0": 42,
+        "0.75": 7,
+        "1.0": 1
+      },
+      "valid_model_count_distribution": {
+        "4": 50
+      }
+    }
+  },
+  "top_evaluation_value_samples": [
+    {
+      "pilot_id": "pilot_0002",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0005",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0008",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0011",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0012",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0017",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0039",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0041",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0044",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0046",
+      "dataset_name": "QCalEval",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0052",
+      "dataset_name": "ScienceQA",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0119",
+      "dataset_name": "ChartQA",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0131",
+      "dataset_name": "ChartQA",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0136",
+      "dataset_name": "ChartQA",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0145",
+      "dataset_name": "ChartQA",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0146",
+      "dataset_name": "ChartQA",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0206",
+      "dataset_name": "MathVista",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0210",
+      "dataset_name": "MathVista",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0219",
+      "dataset_name": "MathVista",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    },
+    {
+      "pilot_id": "pilot_0230",
+      "dataset_name": "MathVista",
+      "pass_rate": 0.5,
+      "evaluation_value": 1.0,
+      "correct_model_count": 2,
+      "valid_model_count": 4
+    }
+  ]
+}

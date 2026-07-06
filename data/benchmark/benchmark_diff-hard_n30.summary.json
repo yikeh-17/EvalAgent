@@ -1,0 +1,36 @@
+{
+  "input_file": "/home/tju/academic_benchmark_retrieval/data/reranking/diversity_reranked.jsonl",
+  "output_file": "/home/tju/academic_benchmark_retrieval/data/benchmark/benchmark_diff-hard_n30.jsonl",
+  "filters": {
+    "dataset": null,
+    "difficulty": "hard",
+    "task_type": null,
+    "budget": 30
+  },
+  "filter_stats": {
+    "before_filter": 193,
+    "removed_by_difficulty": 167,
+    "after_filter": 26
+  },
+  "actual_selected_count": 26,
+  "is_incomplete": true,
+  "mean_F_i": 0.231766,
+  "mean_R_i": 0.224804,
+  "mean_V_i": 0.259615,
+  "by_dataset": {
+    "ScienceQA": 14,
+    "QCalEval": 11,
+    "PlotQA": 1
+  },
+  "by_difficulty": {
+    "hard": 26
+  },
+  "by_task_type": {
+    "science_visual_qa": 14,
+    "experiment_status": 4,
+    "fit_assessment": 3,
+    "scientific_reasoning": 3,
+    "plot_data_extraction": 1,
+    "experiment_status_decision": 1
+  }
+}

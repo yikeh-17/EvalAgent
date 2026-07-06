@@ -1,0 +1,4 @@
+{"pilot_id":"pilot_0002","model_key":"glm_vision","is_correct":1,"reason":"The prediction covers the main recommended actions of beam realignment and magnetic-field-gradient adjustment. The omitted detuning check is a missing detail rather than a contradiction."}
+{"pilot_id":"pilot_0005","model_key":"glm_vision","is_correct":1,"reason":"The prediction preserves the core conclusion that the cluster centers are nearly identical across distributions, and its coordinates are reasonable visual approximations."}
+{"pilot_id":"pilot_0196","model_key":"glm_vision","is_correct":0,"reason":"The prediction provides approximate normalized bounding-box ranges rather than the required per-element absolute pixel bounding boxes, so it fails the PlotQA structured extraction requirement."}
+{"pilot_id":"pilot_0250","model_key":"glm_vision","is_correct":0,"reason":"The predicted area is 4756.0, which is materially different from the reference answer 4232."}

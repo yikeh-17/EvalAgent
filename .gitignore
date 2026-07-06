@@ -12,14 +12,30 @@ ENV/
 env/
 .Python
 
-# Data and generated outputs
-data/raw/
-data/vector_db/
-data/search_results/
+# Environment and secrets
+.env
+.env.*
+*.env
+
+# Logs and runtime artifacts
 logs/
 *.log
 *.sqlite
 *.db
+*.cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Data and generated outputs that should not be committed
+data/raw/
+data/vector_db/
+data/search_results/
+data/benchmark_evaluation/runs/
+data/benchmark_evaluation/predictions/
+data/benchmark_evaluation/tmp/
+*.tmp
+*.bak
 
 # IDE and editor files
 .vscode/

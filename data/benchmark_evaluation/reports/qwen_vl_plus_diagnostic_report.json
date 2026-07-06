@@ -1,0 +1,898 @@
+{
+  "report_version": "diagnostic_report_v1",
+  "source_files": {
+    "summary": "/home/tju/academic_benchmark_retrieval/data/benchmark_evaluation/results/qwen_vl_plus_summary.json",
+    "errors": "/home/tju/academic_benchmark_retrieval/data/benchmark_evaluation/results/qwen_vl_plus_error_cases.jsonl"
+  },
+  "model_key": "qwen_vl_plus",
+  "model_ids": [
+    "qwen3-vl-plus"
+  ],
+  "overall": {
+    "total": 50,
+    "valid": 50,
+    "invalid": 0,
+    "correct": 27,
+    "incorrect": 23,
+    "unresolved": 0,
+    "accuracy": 0.54,
+    "level": "moderate",
+    "level_label": "中等"
+  },
+  "review_status": {
+    "needs_manual_review": false,
+    "invalid_count": 0,
+    "unresolved_count": 0,
+    "pending_count": 0,
+    "low_confidence_count": 0,
+    "confidence_threshold": 0.8
+  },
+  "overall_conclusion": "模型 qwen_vl_plus 在本次 50 条定制评测样本中，有效完成 50 条，答对 27 条，答错 23 条，总体准确率为 54.0%，整体表现等级为“中等”。 本次评测未检测到需要人工复核的异常项，结果可以直接用于后续诊断报告。",
+  "strengths": [
+    {
+      "name": "visual_description",
+      "total": 4,
+      "valid": 4,
+      "correct": 4,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "strong",
+      "level_label": "强",
+      "sample_sufficient": true
+    },
+    {
+      "name": "scientific_figure_understanding",
+      "total": 7,
+      "valid": 7,
+      "correct": 6,
+      "incorrect": 1,
+      "accuracy": 0.857143,
+      "level": "strong",
+      "level_label": "强",
+      "sample_sufficient": true
+    }
+  ],
+  "weaknesses": [
+    {
+      "name": "experiment_diagnosis",
+      "total": 9,
+      "valid": 9,
+      "correct": 1,
+      "incorrect": 8,
+      "accuracy": 0.111111,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    {
+      "name": "status_classification",
+      "total": 8,
+      "valid": 8,
+      "correct": 1,
+      "incorrect": 7,
+      "accuracy": 0.125,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    {
+      "name": "numerical_reasoning",
+      "total": 5,
+      "valid": 5,
+      "correct": 1,
+      "incorrect": 4,
+      "accuracy": 0.2,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    {
+      "name": "chart_understanding",
+      "total": 7,
+      "valid": 7,
+      "correct": 2,
+      "incorrect": 5,
+      "accuracy": 0.285714,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    {
+      "name": "data_extraction",
+      "total": 9,
+      "valid": 9,
+      "correct": 3,
+      "incorrect": 6,
+      "accuracy": 0.333333,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    }
+  ],
+  "ability_diagnostics": {
+    "scientific_reasoning": {
+      "total": 23,
+      "valid": 23,
+      "correct": 10,
+      "incorrect": 13,
+      "accuracy": 0.434783,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "plot_understanding": {
+      "total": 19,
+      "valid": 19,
+      "correct": 13,
+      "incorrect": 6,
+      "accuracy": 0.684211,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "data_extraction": {
+      "total": 9,
+      "valid": 9,
+      "correct": 3,
+      "incorrect": 6,
+      "accuracy": 0.333333,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "experiment_diagnosis": {
+      "total": 9,
+      "valid": 9,
+      "correct": 1,
+      "incorrect": 8,
+      "accuracy": 0.111111,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "status_classification": {
+      "total": 8,
+      "valid": 8,
+      "correct": 1,
+      "incorrect": 7,
+      "accuracy": 0.125,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "chart_understanding": {
+      "total": 7,
+      "valid": 7,
+      "correct": 2,
+      "incorrect": 5,
+      "accuracy": 0.285714,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "scientific_figure_understanding": {
+      "total": 7,
+      "valid": 7,
+      "correct": 6,
+      "incorrect": 1,
+      "accuracy": 0.857143,
+      "level": "strong",
+      "level_label": "强",
+      "sample_sufficient": true
+    },
+    "fit_assessment": {
+      "total": 6,
+      "valid": 6,
+      "correct": 3,
+      "incorrect": 3,
+      "accuracy": 0.5,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "trend_analysis": {
+      "total": 6,
+      "valid": 6,
+      "correct": 4,
+      "incorrect": 2,
+      "accuracy": 0.666667,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "visual_question_answering": {
+      "total": 6,
+      "valid": 6,
+      "correct": 2,
+      "incorrect": 4,
+      "accuracy": 0.333333,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "numerical_reasoning": {
+      "total": 5,
+      "valid": 5,
+      "correct": 1,
+      "incorrect": 4,
+      "accuracy": 0.2,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "experiment_understanding": {
+      "total": 4,
+      "valid": 4,
+      "correct": 2,
+      "incorrect": 2,
+      "accuracy": 0.5,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "visual_description": {
+      "total": 4,
+      "valid": 4,
+      "correct": 4,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "strong",
+      "level_label": "强",
+      "sample_sufficient": true
+    },
+    "parameter_extraction": {
+      "total": 3,
+      "valid": 3,
+      "correct": 2,
+      "incorrect": 1,
+      "accuracy": 0.666667,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "question_answering": {
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "science_knowledge": {
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "visual_reasoning": {
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "chart_fact_verification": {
+      "total": 1,
+      "valid": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "data_interpretation": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "decision_making": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "map_understanding": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "numerical_comparison": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "spatial_reasoning": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "structural_parsing": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "visual_grounding": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    }
+  },
+  "task_diagnostics": {
+    "experiment_status": {
+      "total": 8,
+      "valid": 8,
+      "correct": 1,
+      "incorrect": 7,
+      "accuracy": 0.125,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "fit_assessment": {
+      "total": 6,
+      "valid": 6,
+      "correct": 3,
+      "incorrect": 3,
+      "accuracy": 0.5,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "figure_description": {
+      "total": 4,
+      "valid": 4,
+      "correct": 4,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "strong",
+      "level_label": "强",
+      "sample_sufficient": true
+    },
+    "scientific_reasoning": {
+      "total": 4,
+      "valid": 4,
+      "correct": 2,
+      "incorrect": 2,
+      "accuracy": 0.5,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "trend_analysis": {
+      "total": 4,
+      "valid": 4,
+      "correct": 4,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "strong",
+      "level_label": "强",
+      "sample_sufficient": true
+    },
+    "chart_comparison": {
+      "total": 3,
+      "valid": 3,
+      "correct": 0,
+      "incorrect": 3,
+      "accuracy": 0.0,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "parameter_extraction": {
+      "total": 3,
+      "valid": 3,
+      "correct": 2,
+      "incorrect": 1,
+      "accuracy": 0.666667,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "science_visual_qa": {
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "chart_fact_verification": {
+      "total": 1,
+      "valid": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "chart_qa": {
+      "total": 1,
+      "valid": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "chart_trend_analysis": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "experiment_status_decision": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "plot_data_extraction": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    }
+  },
+  "difficulty_diagnostics": {
+    "medium": {
+      "total": 13,
+      "valid": 13,
+      "correct": 9,
+      "incorrect": 4,
+      "accuracy": 0.692308,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "easy": {
+      "total": 12,
+      "valid": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "accuracy": 0.5,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "hard": {
+      "total": 8,
+      "valid": 8,
+      "correct": 2,
+      "incorrect": 6,
+      "accuracy": 0.25,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    }
+  },
+  "dataset_diagnostics": {
+    "QCalEval": {
+      "total": 30,
+      "valid": 30,
+      "correct": 16,
+      "incorrect": 14,
+      "accuracy": 0.533333,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "MathVista": {
+      "total": 11,
+      "valid": 11,
+      "correct": 8,
+      "incorrect": 3,
+      "accuracy": 0.727273,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "ChartQA": {
+      "total": 6,
+      "valid": 6,
+      "correct": 2,
+      "incorrect": 4,
+      "accuracy": 0.333333,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "ScienceQA": {
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "PlotQA": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    }
+  },
+  "domain_diagnostics": {
+    "quantum_physics": {
+      "total": 16,
+      "valid": 16,
+      "correct": 9,
+      "incorrect": 7,
+      "accuracy": 0.5625,
+      "level": "moderate",
+      "level_label": "中等",
+      "sample_sufficient": true
+    },
+    "general_science": {
+      "total": 12,
+      "valid": 12,
+      "correct": 5,
+      "incorrect": 7,
+      "accuracy": 0.416667,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "chart_reasoning": {
+      "total": 6,
+      "valid": 6,
+      "correct": 2,
+      "incorrect": 4,
+      "accuracy": 0.333333,
+      "level": "weak",
+      "level_label": "薄弱",
+      "sample_sufficient": true
+    },
+    "science_education": {
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "engineering_calibration": {
+      "total": 1,
+      "valid": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "plot_reasoning": {
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    "quantum_calibration": {
+      "total": 1,
+      "valid": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    }
+  },
+  "insufficient_sample_categories": [
+    {
+      "name": "question_answering",
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "science_knowledge",
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "visual_reasoning",
+      "total": 2,
+      "valid": 2,
+      "correct": 1,
+      "incorrect": 1,
+      "accuracy": 0.5,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "chart_fact_verification",
+      "total": 1,
+      "valid": 1,
+      "correct": 1,
+      "incorrect": 0,
+      "accuracy": 1.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "data_interpretation",
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "decision_making",
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "map_understanding",
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "numerical_comparison",
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "spatial_reasoning",
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "structural_parsing",
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    },
+    {
+      "name": "visual_grounding",
+      "total": 1,
+      "valid": 1,
+      "correct": 0,
+      "incorrect": 1,
+      "accuracy": 0.0,
+      "level": "insufficient_samples",
+      "level_label": "样本不足",
+      "sample_sufficient": false
+    }
+  ],
+  "representative_errors": [
+    {
+      "pilot_id": "pilot_0017",
+      "sample_id": "qubit_flux_spectroscopy_failure_no_data_b_q1_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "domain": "quantum_physics",
+      "difficulty": "easy",
+      "ability": [
+        "experiment_diagnosis",
+        "scientific_reasoning",
+        "status_classification"
+      ],
+      "question": "What experimental adjustments could be made to improve the quality of data collected in this qubit flux spectroscopy experiment?",
+      "reference_answer": "To improve the quality of data, the experiment should be rerun with a wider flux sweep (e.g., -0.2 V to +0.2 V) to capture the full dispersion curve. Additionally, verifying the flux-line connection and calibration is crucial to ensure that the flux bias is actually being applied and measured correctly.",
+      "prediction": "The image alone does not provide sufficient information to determine specific experimental adjustments for improving data quality.",
+      "judge_method": "llm_judge",
+      "judge_confidence": 0.95,
+      "judge_reason": "The reference answer provides two concrete, experimentally grounded adjustments: widening the flux sweep range and verifying flux-line connection and calibration. The model prediction incorrectly claims insufficient information is available in the image to determine adjustments, but the question explicitly asks for experimental adjustments based on the context of a qubit flux spectroscopy experiment — implying domain knowledge and standard best practices apply. The reference answer is valid and actionable; the model’s refusal to provide any adjustment contradicts the expectation of the task and fails to engage with the question’s intent."
+    },
+    {
+      "pilot_id": "pilot_0049",
+      "sample_id": "rabi_successful_limited_range_b_q3_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "domain": "quantum_physics",
+      "difficulty": "medium",
+      "ability": [
+        "experiment_diagnosis",
+        "scientific_reasoning",
+        "status_classification"
+      ],
+      "question": "What calibration step should be performed next based on the current results?",
+      "reference_answer": "The next calibration step should involve improving the signal quality by calibrating the readout and state preparation to achieve a larger usable amplitude range. Once this is done, the fitted Rabi frequency can be used to set the π-pulse timing accurately.",
+      "prediction": "None can be determined from the image alone.",
+      "judge_method": "llm_judge",
+      "judge_confidence": 0.95,
+      "judge_reason": "The reference answer explicitly states the next calibration step: improving signal quality by calibrating readout and state preparation to increase usable amplitude range, then using the fitted Rabi frequency for π-pulse timing. The model prediction 'None can be determined from the image alone' contradicts the reference, which assumes sufficient context (e.g., prior calibration results or figure) to determine the next step. Since the question asks for the next step 'based on the current results' and the reference provides a specific, actionable answer, the model’s claim of indeterminacy is substantively incorrect."
+    },
+    {
+      "pilot_id": "pilot_0002",
+      "sample_id": "mot_loading_no_signal_c_q6_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "domain": "general_science",
+      "difficulty": "hard",
+      "ability": [
+        "experiment_diagnosis",
+        "scientific_reasoning",
+        "status_classification"
+      ],
+      "question": "What specific adjustments should be made to the experimental setup based on the NO_SIGNAL result shown in the image?",
+      "reference_answer": "The recommended adjustments include systematically checking and correcting beam alignment, verifying red laser detuning, and adjusting the magnetic field gradient via coil currents.",
+      "prediction": "No specific adjustments can be determined from the image alone, as it shows a uniform low-intensity (near 0) signal across the detector, labeled \"MOT Loading\", but does not indicate a \"NO_SIGNAL\" result explicitly nor provide experimental parameters or context needed to diagnose or correct the issue.",
+      "judge_method": "llm_judge",
+      "judge_confidence": 0.95,
+      "judge_reason": "The question explicitly states that the image shows a 'NO_SIGNAL' result, and asks for specific adjustments based on that result. The reference answer provides three concrete, experimentally grounded adjustments (beam alignment, red laser detuning, magnetic field gradient via coil currents) consistent with standard MOT diagnostics for NO_SIGNAL. The model prediction incorrectly denies the presence of a NO_SIGNAL result ('does not indicate a \"NO_SIGNAL\" result explicitly') and claims insufficient information, contradicting the premise of the question and ignoring the domain-specific interpretation expected in QCalEval. This is a substantive contradiction of the question's given condition."
+    },
+    {
+      "pilot_id": "pilot_0131",
+      "sample_id": "chartqa_003145",
+      "dataset_name": "ChartQA",
+      "task_type": "chart_comparison",
+      "domain": "chart_reasoning",
+      "difficulty": "unknown",
+      "ability": [
+        "chart_understanding",
+        "visual_question_answering",
+        "numerical_reasoning",
+        "data_extraction"
+      ],
+      "question": "Find the total of the average of two highest and two lowest values?",
+      "reference_answer": "173.5",
+      "prediction": "103.5",
+      "judge_method": "llm_judge",
+      "judge_confidence": 0.95,
+      "judge_reason": "The reference answer is 173.5, but the model predicted 103.5, which is numerically different and not within acceptable visual estimation or rounding tolerance. The question asks for the total of the average of the two highest and the two lowest values — a specific arithmetic computation — and 103.5 contradicts the reference without justification."
+    },
+    {
+      "pilot_id": "pilot_0003",
+      "sample_id": "res_spec_failure_wide_scan_no_signal_c_q5_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "domain": "general_science",
+      "difficulty": "medium",
+      "ability": [
+        "experiment_diagnosis",
+        "scientific_reasoning",
+        "status_classification"
+      ],
+      "question": "What recommendations can be made based on the current scan data to improve the chances of detecting a resonance feature?",
+      "reference_answer": "Recommendations include verifying the sweep range to ensure it covers the expected resonance frequency, checking the drive amplitude to ensure it is sufficient to excite the resonator, and inspecting the qubit-resonator/system connectivity for any faults or issues. Increasing the drive power or checking cabling faults may also help in detecting a resonance feature.",
+      "prediction": "Increase the frequency resolution (e.g., by using a finer frequency step or longer measurement time) and improve signal-to-noise ratio (e.g., via averaging or better shielding) to resolve and identify true resonance features amid the noisy baseline.",
+      "judge_method": "llm_judge",
+      "judge_confidence": 0.95,
+      "judge_reason": "The reference answer focuses on experimental setup parameters critical for *exciting and coupling to* the resonance: sweep range coverage, drive amplitude sufficiency, and physical connectivity (cabling, faults). The prediction instead emphasizes post-acquisition signal processing improvements—frequency resolution and SNR enhancement—which do not address whether the resonance is being properly excited or coupled in the first place. While SNR improvement can aid detection, the core issue implied by the question (and explicitly addressed in the reference) is ensuring the resonance is physically accessible and stimulated; the prediction omits all three key recommendations from the reference and introduces unrelated technical suggestions not grounded in the scan data context."
+    }
+  ],
+  "recommendations": [
+    "增加实验异常诊断、故障定位和校准失败分析数据，并强化从图像现象到实验原因及调整方案的推理训练。",
+    "增加成功、失败、无信号、过拟合和欠拟合等实验状态分类样本，并统一状态标签定义。",
+    "加强多步数值计算、单位转换、比例比较和估算能力，并要求模型显式检查计算结果。",
+    "增加多系列图表、图例对应、坐标轴语义和跨系列比较任务。",
+    "增加跨系列、跨子图和跨时间点比较任务，避免遗漏关键差异。",
+    "强化实验状态判断，并要求模型基于图中证据给出具体状态和改进建议。",
+    "困难样本准确率偏低，建议增加高难度、多步骤、干扰信息较多的科研视觉推理样本。"
+  ],
+  "judge_method_distribution": {
+    "llm_judge": 37,
+    "normalized_exact_match": 9,
+    "choice_match": 2,
+    "numeric_match": 2
+  },
+  "unknown_metadata_counts": {
+    "domain_unknown": 11,
+    "ability_unknown": 11,
+    "task_type_unknown": 11,
+    "difficulty_unknown": 17
+  },
+  "output_files": {
+    "json": "/home/tju/academic_benchmark_retrieval/data/benchmark_evaluation/reports/qwen_vl_plus_diagnostic_report.json",
+    "markdown": "/home/tju/academic_benchmark_retrieval/data/benchmark_evaluation/reports/qwen_vl_plus_diagnostic_report.md"
+  }
+}
