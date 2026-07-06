@@ -1,0 +1,24 @@
+{
+  "parser_version": "rule_parser_v1",
+  "raw_requirement": "我想评测一个用于量子实验图分析的多模态模型，重点关注趋势分析、参数提取和实验状态判断，测试预算为50条",
+  "query_profile": {
+    "model_name": null,
+    "model_description": "我想评测一个用于量子实验图分析的多模态模型，重点关注趋势分析、参数提取和实验状态判断，测试预算为50条",
+    "target_domains": [
+      "quantum_physics"
+    ],
+    "target_tasks": [
+      "experiment_status_decision",
+      "experiment_status",
+      "trend_analysis",
+      "parameter_extraction"
+    ],
+    "target_abilities": [
+      "trend_analysis",
+      "parameter_extraction"
+    ],
+    "preferred_difficulties": [],
+    "preferred_datasets": [],
+    "evaluation_budget": 50
+  }
+}

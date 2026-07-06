@@ -1,0 +1,59 @@
+{
+  "input_file": "/home/tju/academic_benchmark_retrieval/data/reranking/diversity_reranked.jsonl",
+  "output_file": "/home/tju/academic_benchmark_retrieval/data/benchmark/benchmark_n50.jsonl",
+  "params_source": "query_profile",
+  "filters": {
+    "dataset": null,
+    "difficulty": null,
+    "task_type": null,
+    "budget": 50
+  },
+  "filter_stats": {
+    "before_filter": 193,
+    "after_filter": 193
+  },
+  "actual_selected_count": 50,
+  "is_incomplete": false,
+  "mean_F_i": 0.367521,
+  "mean_R_i": 0.269401,
+  "mean_V_i": 0.76,
+  "by_dataset": {
+    "QCalEval": 30,
+    "MathVista": 11,
+    "ChartQA": 6,
+    "ScienceQA": 2,
+    "PlotQA": 1
+  },
+  "by_difficulty": {
+    "medium": 13,
+    "easy": 12,
+    "None": 11,
+    "hard": 8,
+    "unknown": 6
+  },
+  "by_task_type": {
+    "None": 11,
+    "experiment_status": 8,
+    "fit_assessment": 6,
+    "scientific_reasoning": 4,
+    "trend_analysis": 4,
+    "figure_description": 4,
+    "parameter_extraction": 3,
+    "chart_comparison": 3,
+    "science_visual_qa": 2,
+    "chart_fact_verification": 1,
+    "chart_trend_analysis": 1,
+    "plot_data_extraction": 1,
+    "chart_qa": 1,
+    "experiment_status_decision": 1
+  },
+  "source_requirement": "我想评测一个用于量子实验图分析的多模态模型，重点关注趋势分析、参数提取和实验状态判断，测试预算为50条",
+  "retrieval_query": "Retrieve multimodal academic benchmark samples for evaluating a research model. Target domains: quantum_physics. Target tasks: experiment_status_decision, experiment_status, trend_analysis, parameter_extraction. Target abilities: trend_analysis, parameter_extraction. Preferred difficulty: mixed difficulty. Preferred benchmark sources: multiple academic benchmarks. Original requirement: 我想评测一个用于量子实验图分析的多模态模型，重点关注趋势分析、参数提取和实验状态判断，测试预算为50条",
+  "target_tasks": [
+    "experiment_status_decision",
+    "experiment_status",
+    "trend_analysis",
+    "parameter_extraction"
+  ],
+  "task_coverage_warning": null
+}

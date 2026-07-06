@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "models": [
+    {
+      "model_key": "kimi_vision",
+      "provider": "kimi",
+      "model_id": "kimi-k2.5",
+      "api_key_env": "MOONSHOT_API_KEY",
+      "base_url": "https://api.moonshot.cn/v1",
+      "enabled": true,
+      "max_output_tokens": 512,
+      "disable_thinking": true,
+      "request_timeout_seconds": 120
+    }
+  ]
+}

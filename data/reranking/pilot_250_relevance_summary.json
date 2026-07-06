@@ -1,0 +1,117 @@
+{
+  "query_file": "/home/tju/academic_benchmark_retrieval/reports/retrieval_query.json",
+  "pilot_file": "/home/tju/academic_benchmark_retrieval/data/value_pilot/pilot_250.jsonl",
+  "embedding_raw_file": "/home/tju/academic_benchmark_retrieval/data/vector_db/academic_5_embeddings_raw.jsonl",
+  "output_file": "/home/tju/academic_benchmark_retrieval/data/reranking/pilot_250_relevance.jsonl",
+  "embedding_model": "qwen3-vl-embedding",
+  "pilot_sample_count": 250,
+  "embedding_raw_count": 2500,
+  "computed_relevance_count": 250,
+  "missing_embedding_count": 0,
+  "missing_embedding_examples": [],
+  "mean_R_i": 0.16764,
+  "max_R_i": 0.418493,
+  "min_R_i": -0.011815,
+  "top_samples": [
+    {
+      "relevance_rank": 1,
+      "pilot_id": "pilot_0049",
+      "sample_id": "rabi_successful_limited_range_b_q3_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "difficulty": "medium",
+      "R_i": 0.418493,
+      "question": "What calibration step should be performed next based on the current results?"
+    },
+    {
+      "relevance_rank": 2,
+      "pilot_id": "pilot_0015",
+      "sample_id": "rabi_hw_failure_incorrect_fit_c_q2_api_aug1",
+      "dataset_name": "QCalEval",
+      "task_type": "trend_analysis",
+      "difficulty": "easy",
+      "R_i": 0.416898,
+      "question": "How many complete oscillations (periods) are visible in the data, and does this align with the expected number for a Rabi experiment?"
+    },
+    {
+      "relevance_rank": 3,
+      "pilot_id": "pilot_0019",
+      "sample_id": "tweezer_array_success_a_q6_api_aug2",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "difficulty": "medium",
+      "R_i": 0.406516,
+      "question": "What specific visual evidence in the image supports the conclusion that the aberration correction was successful?"
+    },
+    {
+      "relevance_rank": 4,
+      "pilot_id": "pilot_0018",
+      "sample_id": "qubit_spectroscopy_power_frequency_failure_f01_only_amp_too_high_c_q6_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "difficulty": "hard",
+      "R_i": 0.404656,
+      "question": "What is the recommended adjustment to the experimental parameters based on the current results?"
+    },
+    {
+      "relevance_rank": 5,
+      "pilot_id": "pilot_0017",
+      "sample_id": "qubit_flux_spectroscopy_failure_no_data_b_q1_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "difficulty": "easy",
+      "R_i": 0.40118,
+      "question": "What experimental adjustments could be made to improve the quality of data collected in this qubit flux spectroscopy experiment?"
+    },
+    {
+      "relevance_rank": 6,
+      "pilot_id": "pilot_0044",
+      "sample_id": "rabi_hw_failure_insufficient_amplitude_range_b_q1_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "scientific_reasoning",
+      "difficulty": "medium",
+      "R_i": 0.400579,
+      "question": "What scientific reasoning supports the need for a larger amplitude range in the next calibration step?"
+    },
+    {
+      "relevance_rank": 7,
+      "pilot_id": "pilot_0014",
+      "sample_id": "rabi_success_b_q2_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "scientific_reasoning",
+      "difficulty": "medium",
+      "R_i": 0.398546,
+      "question": "Based on the amplitude range of the data and the fit, what can be inferred about the effectiveness of the drive coupling in this Rabi experiment?"
+    },
+    {
+      "relevance_rank": 8,
+      "pilot_id": "pilot_0045",
+      "sample_id": "rabi_hw_success_b_q1_api_aug1",
+      "dataset_name": "QCalEval",
+      "task_type": "trend_analysis",
+      "difficulty": "easy",
+      "R_i": 0.385658,
+      "question": "What is the relationship between the PRX(QB15) pi pulse i channel amplitude and the QB15 excited state probability as shown in the scatter plot?"
+    },
+    {
+      "relevance_rank": 9,
+      "pilot_id": "pilot_0034",
+      "sample_id": "rabi_hw_failure_off_resonant_drive_a_q3_api_aug3",
+      "dataset_name": "QCalEval",
+      "task_type": "experiment_status",
+      "difficulty": "medium",
+      "R_i": 0.381408,
+      "question": "What is the next logical step in the calibration process after identifying an off-resonant drive in this Rabi experiment?"
+    },
+    {
+      "relevance_rank": 10,
+      "pilot_id": "pilot_0046",
+      "sample_id": "qubit_spectroscopy_power_frequency_failure_f01_only_amp_too_high_a_q4_api_aug2",
+      "dataset_name": "QCalEval",
+      "task_type": "trend_analysis",
+      "difficulty": "medium",
+      "R_i": 0.376535,
+      "question": "How does the power dependence of the qubit's response manifest in the heatmap, and what does this imply about the qubit's behavior at different drive amplitudes?"
+    }
+  ]
+}
