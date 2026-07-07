@@ -205,3 +205,5 @@ reports/                     diagnostic report outputs
 This repository is intended for academic research and experimental development.
 
 The original licenses and usage conditions of the underlying datasets, models, and software should be followed when using them.
+
+参见 `docs/evalagent_architecture.md` 和 `scripts/pipeline/demo_smoke.sh`。

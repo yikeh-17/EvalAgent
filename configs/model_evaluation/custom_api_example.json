@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "models": [
+    {
+      "model_key": "custom_openai_compatible",
+      "provider": "custom_api",
+      "model_id": "your-vision-model",
+      "base_url": "https://your-api.example.com/v1",
+      "api_key_env": "CUSTOM_API_KEY",
+      "enabled": true,
+      "max_output_tokens": 512,
+      "temperature": 0,
+      "timeout": 180
+    }
+  ]
+}

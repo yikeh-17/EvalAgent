@@ -43,6 +43,9 @@ PROVIDER_MODULES = {
     "kimi": (
         "providers.kimi_provider"
     ),
+    "custom_api": (
+        "providers.custom_api_provider"
+    ),
 }
 
 
