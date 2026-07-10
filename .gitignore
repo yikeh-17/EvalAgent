@@ -59,3 +59,4 @@ Thumbs.db
 # EvalAgent runtime outputs
 data/evaluation_runs/*
 !data/evaluation_runs/.gitkeep
+backups/
