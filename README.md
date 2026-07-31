@@ -1,139 +1,187 @@
-# EvalAgent: End-to-End Multimodal Evaluation and Diagnostics
+# EvalAgent: Requirement-Driven Multimodal Benchmark Evaluation
 
-EvalAgent is a multimodal academic-model evaluation system that turns a natural-language evaluation request into a curated benchmark, runs target models, scores predictions, and produces capability-diagnosis reports.
+EvalAgent turns a natural-language evaluation request into a customized multimodal academic benchmark, runs target models, judges answers, and produces diagnostic reports.
 
-The current repository implements a six-module workflow for this purpose:
+## Skill Bundle vs Data Bundle
 
-1. Natural-language evaluation requirement parsing
-2. Multimodal benchmark sample semantic retrieval
-3. Relevance, value, fusion, and diversity reranking
-4. Custom benchmark generation under budget constraints
-5. Target-model inference, automatic scoring, LLM judging, and result summarization
-6. Capability diagnosis, error analysis, and Markdown/JSON reporting
+This repository is the EvalAgent skill/code bundle. It does not contain the large runtime dataset.
 
-The workflow is designed for academic benchmark construction and diagnostic evaluation rather than as a polished production service.
+- Skill bundle: `SKILL.md`, scripts, configs, docs, and API/server helpers.
+- Data bundle: `data/raw/`, `data/processed/`, `data/evaluation_value/`, `data/kag/`, `data/vector_db/academic_5_zvec/`.
+
+To run the full pipeline, install the skill bundle and mount or extract the data bundle at the EvalAgent project root.
+
+The recommended demo path now uses:
+
+- dynamic Zvec retrieval from the full Academic-5 index
+- full-2500 evaluation value `V_i`
+- dynamic relevance `R_i` for the current user requirement
+- fused score `F_i` with KAG-enabled weighting (default: `0.65 * R_i + 0.2 * V_i + 0.15 * K_i`)
+- diversity reranking
+- dataset-specific judging standards
+- summary, quality gate, and diagnostic report outputs
+
+Legacy precomputed candidate files are still supported for debugging, but they are not the recommended demo entrypoint.
 
 ---
 
-## 1. Project Overview
+## Recommended Demo Entrypoint
 
-A typical EvalAgent run takes a requirement such as:
+Run everything through:
+
+```bash
+.venv/bin/python scripts/pipeline/run_evalagent_pipeline.py \
+  --run-id demo_quantum_latest \
+  --requirement "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算20条。" \
+  --benchmark-size 20 \
+  --candidate-source zvec \
+  --candidate-multiplier 5 \
+  --candidate-k-min 50 \
+  --value-file data/evaluation_value/full_2500_evaluation_value.jsonl \
+  --run-model-evaluation \
+  --eval-limit 20 \
+  --overwrite
+```
+
+For a quick scripted demo:
+
+```bash
+bash scripts/pipeline/demo_smoke.sh
+```
+
+The smoke script explicitly uses dynamic Zvec retrieval and the full-2500 `V_i` file.
+
+Environment notes:
+
+- Zvec query embedding requires `DASHSCOPE_API_KEY`.
+- Model evaluation also requires the API key required by the selected model provider.
+- API keys must be exported as environment variables. Do not write them into files.
+- For a benchmark-only smoke test, keep `--run-model-evaluation` off.
+
+---
+
+## What The Pipeline Does
+
+The default pipeline is:
+
+1. Parse the natural-language requirement.
+2. Build a retrieval query.
+3. Retrieve candidates from the full Zvec index.
+4. Compute current-run relevance `R_i` from Zvec similarity.
+5. Attach full-2500 sample value `V_i`.
+6. Fuse `R_i`, `V_i`, and optional KAG memory score `K_i` into `F_i`.
+7. Diversity-rerank the candidate pool.
+8. Build a custom benchmark of the requested size.
+9. Normalize missing benchmark metadata where safe defaults exist.
+10. Optionally run target model inference.
+11. Build judging input.
+12. Run auto judge with dataset-specific evaluation standards.
+13. Run LLM Judge for unresolved samples unless skipped.
+14. Summarize results and error cases.
+15. Build Markdown/JSON diagnostic reports.
+16. Write `quality_status.json`.
+
+This means changing `--requirement` changes the retrieval query, Zvec candidates, `R_i`, fused ranking, and final benchmark.
+When KAG is enabled, the selected samples are also influenced by historical weakness and error-pattern memory.
+
+---
+
+## Output Directory
+
+Each run writes to:
 
 ```text
-I want to evaluate a multimodal model for understanding quantum experiment plots,
-with emphasis on trend analysis, parameter extraction, and scientific reasoning.
-Prefer medium and hard samples, with a budget of 20 examples.
+data/evaluation_runs/<run_id>/
 ```
 
-It then:
+Important files:
 
-- parses the request into structured evaluation preferences,
-- retrieves relevant benchmark samples from academic multimodal corpora,
-- reranks them with relevance and value signals,
-- assembles a custom benchmark,
-- runs the target model on the selected samples,
-- judges the outputs automatically or with an LLM judge,
-- and generates diagnostic reports.
-
----
-
-## 2. The Six Modules
-
-### Module 1: Requirement parsing
-
-The parser converts a natural-language requirement into a structured evaluation profile with target domains, tasks, abilities, difficulty preferences, and budget.
-
-### Module 2: Multimodal semantic retrieval
-
-The retrieval stage uses multimodal embeddings and vector search to locate candidate benchmark samples that match the requested evaluation intent.
-
-### Module 3: Relevance, value, fusion, and diversity reranking
-
-The reranking stage combines:
-
-- semantic relevance $R_i$
-- evaluation value $V_i$
-- fused score $F_i$
-- diversity-aware reranking
-
-to produce a balanced and informative benchmark subset.
-
-### Module 4: Custom benchmark generation
-
-This module builds a budgeted benchmark JSONL file from the reranked candidates.
-
-### Module 5: Model evaluation and judging
-
-This module supports:
-
-- target model inference
-- automatic scoring
-- LLM-based judging
-- result summarization and error collection
-
-### Module 6: Capability diagnosis and reporting
-
-This module creates diagnostic report outputs including:
-
-- capability-level summaries
-- representative error cases
-- Markdown reports
-- JSON reports
-
----
-
-## 3. Supported Model Calling Ways
-
-The current repository already contains provider-based integrations for:
-
-- DashScope (Qwen)
-- GLM
-- Kimi
-
-The provider interface can also be extended to support:
-
-- user-provided API models,
-- local models,
-- or prediction-result files via a unified config-driven entry point.
-
-The provider configuration lives under configs/model_evaluation.
-
----
-
-## 4. Installation
-
-```bash
-git clone https://github.com/yikeh-17/academic_benchmark_retrieval.git
-cd academic_benchmark_retrieval
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+```text
+manifest.json
+config_snapshot.json
+requirement/parsed_requirement.json
+requirement/retrieval_query.json
+candidates/zvec_candidates_k*.jsonl
+candidates/fused_candidates.jsonl
+candidates/diversity_reranked.jsonl
+benchmark/benchmark_n*.jsonl
+benchmark/metadata_audit.json
+model_evaluation/<model_key>/predictions/<model_key>_predictions.jsonl
+model_evaluation/<model_key>/judging/<model_key>_auto_judged.jsonl
+model_evaluation/<model_key>/judging/<model_key>_llm_judged.jsonl
+model_evaluation/<model_key>/results/<model_key>_summary.json
+model_evaluation/<model_key>/results/<model_key>_error_cases.jsonl
+reports/<model_key>_diagnostic_report.md
+reports/<model_key>_diagnostic_report.json
+quality_status.json
+logs/*.log
 ```
 
-Typical runtime dependencies include:
-
-- numpy
-- requests
-- tqdm
-- zvec
-- dashscope or other provider SDKs depending on the selected backend
+Note: the real prediction outputs are under `model_evaluation/<model_key>/predictions/`, not the top-level `predictions/` directory.
 
 ---
 
-## 5. Key Commands
+## How To Read Results
 
-### Generate a custom benchmark
+Start with:
+
+```text
+data/evaluation_runs/<run_id>/quality_status.json
+```
+
+Then read:
+
+```text
+data/evaluation_runs/<run_id>/model_evaluation/<model_key>/results/<model_key>_summary.json
+data/evaluation_runs/<run_id>/reports/<model_key>_diagnostic_report.md
+```
+
+Important summary fields:
+
+- `overall`: total, valid, correct, incorrect, unresolved, accuracy.
+- `review_status`: invalid, pending, unresolved, low-confidence counts.
+- `by_dataset`: performance by source dataset.
+- `by_task_type`: performance by task.
+- `by_ability`: performance by ability dimension.
+- `judge_method_distribution`: auto judge and LLM judge method counts.
+- `evaluation_standard_distribution`: which dataset-specific standards were used.
+- `metric_name_distribution`: which metrics were used.
+- `metric_source_distribution`: public/common metric versus custom EvalAgent rubric.
+
+---
+
+## Dataset-Specific Evaluation Standards
+
+Academic-5 currently maps to:
+
+| Dataset | Evaluation Standard | Metric Name | Source |
+|---|---|---|---|
+| ScienceQA | `scienceqa_multiple_choice_accuracy` | `multiple_choice_exact_match` | public benchmark common metric |
+| ChartQA | `chartqa_relaxed_accuracy` | `relaxed_numeric_or_text_accuracy` | public benchmark common metric |
+| PlotQA | `plotqa_numeric_or_text_accuracy` | `numeric_tolerance_or_text_match` | public benchmark common metric |
+| MathVista | `mathvista_answer_extraction_accuracy` | `answer_extraction_normalized_accuracy` | public benchmark common metric |
+| QCalEval | `qcaleval_custom_scientific_rubric` | `custom_scientific_plot_rubric` | custom EvalAgent rubric |
+
+See `docs/evaluation_standards.md` for details.
+
+---
+
+## Legacy And Debug Entrypoints
+
+The following lower-level commands are useful for development, but they are not the recommended demo path because they may bypass dynamic Zvec retrieval, full-2500 `V_i`, or the isolated run directory layout.
+
+Generate a benchmark from an existing reranked file:
 
 ```bash
-python3 scripts/reranking/08_build_custom_benchmark.py \
-  --input data/reranking/pilot_relevance.jsonl \
+.venv/bin/python scripts/reranking/08_build_custom_benchmark.py \
+  --input data/reranking/diversity_reranked.jsonl \
   --output data/benchmark/benchmark_n50.jsonl
 ```
 
-### Run module 5 end-to-end evaluation
+Run only model evaluation on an existing benchmark:
 
 ```bash
-python3 scripts/benchmark_evaluation/02_run_evaluation_pipeline.py \
+.venv/bin/python scripts/benchmark_evaluation/02_run_evaluation_pipeline.py \
   --benchmark data/benchmark/benchmark_n50.jsonl \
   --config configs/model_evaluation/qwen_models.json \
   --common-config configs/model_evaluation/common.json \
@@ -141,10 +189,10 @@ python3 scripts/benchmark_evaluation/02_run_evaluation_pipeline.py \
   --overwrite
 ```
 
-### Run module 6 reporting pipeline
+Run only reporting on existing results:
 
 ```bash
-python3 scripts/reporting/02_run_reporting_pipeline.py \
+.venv/bin/python scripts/reporting/02_run_reporting_pipeline.py \
   --summary data/benchmark_evaluation/results/qwen_vl_plus_summary.json \
   --errors data/benchmark_evaluation/results/qwen_vl_plus_error_cases.jsonl \
   --model-key qwen_vl_plus \
@@ -153,55 +201,30 @@ python3 scripts/reporting/02_run_reporting_pipeline.py \
 
 ---
 
-## 6. Output Files
+## Current Limitations
 
-The main workflow produces the following artifacts:
-
-- benchmark JSONL
-- prediction JSONL
-- auto judged JSONL
-- LLM judged JSONL
-- summary JSON
-- error cases JSONL
-- diagnostic report JSON
-- diagnostic report Markdown
-
-The outputs are typically written under the data/benchmark, data/benchmark_evaluation, and reports directories.
+- Small demos such as 5 or 20 samples prove the pipeline works, but they are not stable enough for strong model-performance conclusions.
+- Some source metadata can still be missing; the pipeline normalizes common missing fields but cannot infer everything perfectly.
+- Full dynamic retrieval depends on Zvec index availability and DashScope embedding API access.
+- Model inference and LLM Judge depend on API balance, provider availability, and image path correctness.
+- `V_i` is currently based on previously computed multi-model evaluation value; refreshing it for new data remains expensive.
+- The skill bundle intentionally excludes the runtime data bundle, so full end-to-end runs require a separate data archive.
+- This is a research workflow, not yet a production web platform with queues, user management, or monitoring.
 
 ---
 
-## 7. Current Limitations
-
-The current system is already useful for prototype evaluation and capability diagnosis, but it still has important limitations:
-
-- the example benchmark is relatively small and intended for initial diagnosis
-- some metadata remains unknown or incomplete
-- open-ended questions mainly rely on LLM-based judging
-- a more stable competition-oriented version is planned for 100 to 150 stratified benchmark items
-- user-defined model integration still needs a more unified interface
-
-The implementation should therefore be treated as an academic research workflow rather than a fully general-purpose evaluation platform.
-
----
-
-## 8. Repository Layout
+## Repository Layout
 
 ```text
-configs/model_evaluation/     model provider configuration
-scripts/evalagent/           module 1 workflow
-scripts/reranking/           modules 2-4 workflow
-scripts/judging/             module 5 judging logic
-scripts/benchmark_evaluation/ module 5 pipeline
-scripts/reporting/           module 6 reporting
-data/benchmark/              benchmark outputs
-data/benchmark_evaluation/   evaluation outputs
-reports/                     diagnostic report outputs
+configs/model_evaluation/      model provider configuration
+scripts/evalagent/             requirement parsing and query building
+scripts/reranking/             Zvec retrieval, R_i/V_i fusion, reranking, benchmark build
+scripts/judging/               judging input, auto judge, LLM judge, standards
+scripts/benchmark_evaluation/  model-evaluation pipeline and summary
+scripts/reporting/             diagnostic report pipeline
+scripts/pipeline/              recommended unified EvalAgent entrypoint
+docs/                          architecture and evaluation-standard docs
+data/evaluation_runs/          isolated pipeline run outputs
 ```
 
----
-
-## 9. License
-
-This repository is intended for academic research and experimental development.
-
-The original licenses and usage conditions of the underlying datasets, models, and software should be followed when using them.
+This repository is intended for academic research and experimental development. Follow the original licenses and usage conditions of the underlying datasets, models, and software.
