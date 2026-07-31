@@ -1,0 +1,27 @@
+{
+  "version": "v1",
+  "models": [
+    {
+      "model_key": "qwen_vl_flash",
+      "provider": "dashscope",
+      "model_id": "qwen3-vl-flash",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "enabled": true,
+      "enable_thinking": false,
+      "max_output_tokens": 512,
+      "temperature": 0,
+      "top_p": 1
+    },
+    {
+      "model_key": "qwen_vl_plus",
+      "provider": "dashscope",
+      "model_id": "qwen3-vl-plus",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "enabled": true,
+      "enable_thinking": false,
+      "max_output_tokens": 512,
+      "temperature": 0,
+      "top_p": 1
+    }
+  ]
+}
