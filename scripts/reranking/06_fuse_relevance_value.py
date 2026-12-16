@@ -123,6 +123,10 @@ def rounded(value: float | None, digits: int = 6) -> float | None:
     return round(float(value), digits)
 
 
+def normalize_id(value: Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
 def build_value_maps(
     value_rows: list[dict[str, Any]],
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -142,13 +146,13 @@ def build_value_maps(
     by_sample_id: dict[str, dict[str, Any]] = {}
 
     for row in value_rows:
-        pilot_id = str(row.get("pilot_id", "")).strip()
+        pilot_id = normalize_id(row.get("pilot_id"))
 
         if pilot_id:
             by_pilot_id[pilot_id] = row
 
         for key in ["id", "sample_id", "source_id"]:
-            sample_id = str(row.get(key, "")).strip()
+            sample_id = normalize_id(row.get(key))
 
             if sample_id:
                 by_sample_id[sample_id] = row
@@ -161,13 +165,13 @@ def find_value_row(
     value_by_pilot_id: dict[str, dict[str, Any]],
     value_by_sample_id: dict[str, dict[str, Any]],
 ) -> tuple[dict[str, Any] | None, str]:
-    pilot_id = str(relevance_row.get("pilot_id", "")).strip()
+    pilot_id = normalize_id(relevance_row.get("pilot_id"))
 
     if pilot_id and pilot_id in value_by_pilot_id:
         return value_by_pilot_id[pilot_id], "pilot_id"
 
     for key in ["id", "sample_id", "source_id"]:
-        sample_id = str(relevance_row.get(key, "")).strip()
+        sample_id = normalize_id(relevance_row.get(key))
 
         if sample_id and sample_id in value_by_sample_id:
             return value_by_sample_id[sample_id], key
@@ -287,10 +291,25 @@ def main() -> None:
         help="Weight for R_i. V_i weight will be 1 - alpha.",
     )
 
+    parser.add_argument(
+        "--allow-missing-value",
+        action="store_true",
+        help="Keep relevance rows that do not have a matched V_i row.",
+    )
+
+    parser.add_argument(
+        "--default-v-i",
+        type=float,
+        default=0.5,
+        help="Default V_i used when --allow-missing-value is set.",
+    )
+
     args = parser.parse_args()
 
     if args.alpha < 0 or args.alpha > 1:
         raise ValueError("--alpha must be between 0 and 1.")
+    if args.default_v_i < 0 or args.default_v_i > 1:
+        raise ValueError("--default-v-i must be between 0 and 1.")
 
     relevance_weight = args.alpha
     value_weight = 1.0 - args.alpha
@@ -310,12 +329,17 @@ def main() -> None:
             value_by_sample_id=value_by_sample_id,
         )
 
-        if value_row is None:
+        if value_row is None and not args.allow_missing_value:
             unmatched_rows.append(relevance_row)
             continue
 
         r_i = extract_r_i(relevance_row)
-        v_i = extract_v_i(value_row)
+        if value_row is None:
+            unmatched_rows.append(relevance_row)
+            v_i = args.default_v_i
+            match_method = "default_value"
+        else:
+            v_i = extract_v_i(value_row)
 
         f_i = relevance_weight * r_i + value_weight * v_i
 
@@ -334,12 +358,12 @@ def main() -> None:
                     f"{value_weight} * V_i"
                 ),
                 "value_match_method": match_method,
-                "value_pilot_id": value_row.get("pilot_id"),
-                "pass_rate": value_row.get("pass_rate"),
-                "p_i": value_row.get("p_i", value_row.get("pass_rate")),
-                "correct_model_count": value_row.get("correct_model_count"),
-                "valid_model_count": value_row.get("valid_model_count"),
-                "model_results": value_row.get("model_results"),
+                "value_pilot_id": value_row.get("pilot_id") if value_row else None,
+                "pass_rate": value_row.get("pass_rate") if value_row else None,
+                "p_i": value_row.get("p_i", value_row.get("pass_rate")) if value_row else None,
+                "correct_model_count": value_row.get("correct_model_count") if value_row else None,
+                "valid_model_count": value_row.get("valid_model_count") if value_row else None,
+                "model_results": value_row.get("model_results") if value_row else None,
             }
         )
 
@@ -389,6 +413,8 @@ def main() -> None:
         "value_input_count": len(value_rows),
         "fused_sample_count": len(fused_rows),
         "unmatched_relevance_count": len(unmatched_rows),
+        "allow_missing_value": args.allow_missing_value,
+        "default_V_i": rounded(args.default_v_i),
         "unmatched_relevance_examples": [
             {
                 "pilot_id": row.get("pilot_id"),
@@ -442,4 +468,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    
