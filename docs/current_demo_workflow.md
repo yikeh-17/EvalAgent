@@ -9,7 +9,7 @@ Use the unified pipeline entrypoint:
 ```bash
 .venv/bin/python scripts/pipeline/run_evalagent_pipeline.py \
   --run-id demo_latest \
-  --requirement "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算20条。" \
+  --requirement "Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 20 examples." \
   --benchmark-size 20 \
   --candidate-source zvec \
   --candidate-multiplier 5 \

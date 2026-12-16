@@ -2,7 +2,7 @@
 set -euo pipefail
 
 RUN_ID="${1:-demo_quantum_quality_smoke20}"
-REQUIREMENT="${2:-我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算20条。}"
+REQUIREMENT="${2:-Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 20 examples.}"
 BENCHMARK_SIZE="${3:-20}"
 EVAL_LIMIT="${4:-20}"
 

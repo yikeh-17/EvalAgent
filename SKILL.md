@@ -45,7 +45,7 @@ Use this as the default demonstration command when API keys and data files are a
 ```bash
 .venv/bin/python scripts/pipeline/run_evalagent_pipeline.py \
   --run-id demo_latest_100 \
-  --requirement "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算100条。" \
+  --requirement "Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 100 examples." \
   --benchmark-size 100 \
   --candidate-source zvec \
   --candidate-multiplier 5 \

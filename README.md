@@ -16,7 +16,7 @@ EvalAgent retrieved **41 known errors in 100 selections**, compared with 24 for 
 
 The full method recovered 17 additional historical errors over similarity alone, with five fewer exact task tag matches. The historical labels also inform ranking. This measures rediscovery of known failures on one query. Generalization to unseen errors remains untested. Two supplementary experiments show how results vary with the candidate pool and encoder.
 
-[Study and limitations (中文)](docs/retrieval_ablation.md) · [Qwen-VL + Zvec results](reports/ablation/zvec.json) · [Frozen scores](reports/ablation/zvec_scores.json)
+[Study design and limitations](docs/retrieval_ablation.md) · [Qwen-VL + Zvec results](reports/ablation/zvec.json) · [Frozen scores](reports/ablation/zvec_scores.json)
 
 Replay from a clean checkout with Python 3.11+ and the standard library. No API key, images or model downloads are required.
 
@@ -55,7 +55,7 @@ Install the live dependencies in a Python 3.11+ virtual environment with `.venv/
 ```bash
 .venv/bin/python scripts/pipeline/run_evalagent_pipeline.py \
   --run-id demo_quantum_latest \
-  --requirement "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算20条。" \
+  --requirement "Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 20 examples." \
   --benchmark-size 20 \
   --candidate-source zvec \
   --candidate-multiplier 5 \
