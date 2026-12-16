@@ -1,6 +1,6 @@
 # EvalAgent retrieval ablation study
 
-**EvalAgent recovered 41 known errors in 100 selections, compared with 24 for embedding similarity alone.** The full method found 17 more historical errors while matching five fewer task tags. This result measures how well the system finds previously observed failures on one query. Its ability to find new failures remains untested.
+**EvalAgent recovered 41 known errors in 100 selections, compared with 24 for embedding similarity alone.** The full method found 17 more historical errors while matching five fewer task tags. This result measures how well the system finds previously observed failures on one query. The [held-out discovery study](held_out_discovery.md) separately measures how many previously hidden errors the agent finds.
 
 [Selected IDs and random seeds](../reports/ablation/zvec.json) · [Frozen candidate scores](../reports/ablation/zvec_scores.json) · [Replay instructions](#reproduce-the-results-offline)
 

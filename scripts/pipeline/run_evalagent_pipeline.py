@@ -34,6 +34,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .weight_policy import PRESETS, resolve_weights
+else:
+    from weight_policy import PRESETS, resolve_weights
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "data" / "evaluation_runs"
 DEFAULT_RERANKED_INPUT = PROJECT_ROOT / "data" / "reranking" / "diversity_reranked.jsonl"
@@ -61,9 +66,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--value-file", default=str(DEFAULT_VALUE_FILE), help="Sample evaluation-value JSONL used to attach V_i to dynamic candidates.")
     parser.add_argument("--default-v-i", type=float, default=0.5, help="Default V_i for dynamic candidates that do not have a matched value row.")
     parser.add_argument("--use-kag-scoring", action="store_true", help="Use global KAG sample/model profiles to compute K_i and update candidate F_i before diversity reranking.")
-    parser.add_argument("--kag-alpha", type=float, default=0.65, help="R_i weight when --use-kag-scoring is enabled.")
-    parser.add_argument("--kag-beta", type=float, default=0.20, help="V_i weight when --use-kag-scoring is enabled.")
-    parser.add_argument("--kag-gamma", type=float, default=0.15, help="K_i weight when --use-kag-scoring is enabled.")
+    parser.add_argument("--weight-policy", choices=["auto", *PRESETS], default="fixed",
+                        help="R/V/K preset. Non-fixed policies enable KAG. Auto uses the request text.")
+    parser.add_argument("--kag-alpha", type=float, default=None, help="R_i weight when --use-kag-scoring is enabled.")
+    parser.add_argument("--kag-beta", type=float, default=None, help="V_i weight when --use-kag-scoring is enabled.")
+    parser.add_argument("--kag-gamma", type=float, default=None, help="K_i weight when --use-kag-scoring is enabled.")
     parser.add_argument("--model-config", default=str(DEFAULT_MODEL_CONFIG), help="Model evaluation config JSON.")
     parser.add_argument("--common-config", default=str(DEFAULT_COMMON_CONFIG), help="Common model evaluation config JSON.")
     parser.add_argument("--run-model-evaluation", action="store_true", help="Run target model inference, judging, and result summarization.")
@@ -943,10 +950,12 @@ def main() -> None:
         raise ValueError("--max-task-ratio must be in (0, 1].")
     if args.default_v_i < 0 or args.default_v_i > 1:
         raise ValueError("--default-v-i must be between 0 and 1.")
-    if min(args.kag_alpha, args.kag_beta, args.kag_gamma) < 0:
-        raise ValueError("--kag-alpha/--kag-beta/--kag-gamma must be non-negative.")
-    if args.use_kag_scoring and (args.kag_alpha + args.kag_beta + args.kag_gamma) <= 0:
-        raise ValueError("At least one KAG scoring weight must be positive.")
+    if args.weight_policy != "fixed":
+        args.use_kag_scoring = True
+    args.resolved_weight_policy, weights = resolve_weights(
+        args.weight_policy, requirement, (args.kag_alpha, args.kag_beta, args.kag_gamma)
+    )
+    args.kag_alpha, args.kag_beta, args.kag_gamma = weights
     if args.eval_limit is not None and args.eval_limit <= 0:
         raise ValueError("--eval-limit must be greater than 0.")
     if args.prediction_workers <= 0:
@@ -1022,6 +1031,11 @@ def main() -> None:
             value_file,
         ),
     )
+    update_manifest_fields(manifest_path, {"weight_policy": {
+        "requested": args.weight_policy,
+        "resolved": args.resolved_weight_policy if args.use_kag_scoring else "disabled",
+        "weights_r_v_k": weights if args.use_kag_scoring else None,
+    }})
     step_start = time.perf_counter()
     config_snapshot_path = write_config_snapshot(
         args=args,
