@@ -206,12 +206,44 @@ def build_prompt(
         )
 
     choices = sample.get("choices", [])
+    dataset_name = str(
+        sample.get("dataset_name")
+        or sample.get("dataset")
+        or ""
+    ).strip()
+
+    dataset_guidance = build_dataset_guidance(
+        sample
+    )
 
     prompt_parts = [
         common_prompt.strip(),
         "",
-        f"Question: {question}",
+        f"Dataset: {dataset_name or 'unknown'}",
     ]
+
+    if dataset_guidance:
+        prompt_parts.extend(
+            [
+                "",
+                dataset_guidance,
+            ]
+        )
+
+    prompt_parts.extend(
+        [
+            "",
+            "Use the image and the question context together.",
+            "Answer the requested question directly.",
+            "",
+        ]
+    )
+
+    prompt_parts.extend(
+        [
+        f"Question: {question}",
+        ]
+    )
 
     if isinstance(choices, list) and choices:
         prompt_parts.append("")
@@ -226,3 +258,63 @@ def build_prompt(
             )
 
     return "\n".join(prompt_parts).strip()
+
+
+def build_dataset_guidance(
+    sample: dict[str, Any],
+) -> str:
+    dataset_name = str(
+        sample.get("dataset_name")
+        or sample.get("dataset")
+        or ""
+    ).strip().lower()
+
+    task_type = str(
+        sample.get("task_type")
+        or ""
+    ).strip()
+
+    if dataset_name == "qcaleval":
+        return (
+            "Scientific experiment-plot guidance:\n"
+            "- This is a quantum/scientific experiment plot evaluation item.\n"
+            "- Use visible axes, labels, legends, trends, fit quality, and the "
+            "experiment context in the question.\n"
+            "- Do not answer that the image alone is insufficient unless the "
+            "plot is genuinely unreadable or the requested information is "
+            "absent.\n"
+            "- If the question asks for status, diagnosis, next step, or "
+            "parameter adjustment, provide the most likely scientific "
+            "conclusion and the concrete evidence from the plot.\n"
+            "- Keep the answer concise but include enough experimental detail "
+            "to support the conclusion."
+        )
+
+    if dataset_name in {"chartqa", "plotqa"}:
+        return (
+            "Chart/plot reasoning guidance:\n"
+            "- Read labels, legends, axes, units, values, trends, and "
+            "comparisons carefully.\n"
+            "- For numeric answers, provide the value with units when visible "
+            "and avoid unnecessary explanation unless requested."
+        )
+
+    if dataset_name == "mathvista":
+        return (
+            "Visual math guidance:\n"
+            "- Solve the visual math problem and give the final answer clearly.\n"
+            "- If reasoning is useful, keep it brief and make the final answer "
+            "easy to identify."
+        )
+
+    if dataset_name == "scienceqa":
+        return (
+            "Multiple-choice science QA guidance:\n"
+            "- Select the best option from the choices.\n"
+            "- Return the option label or the option text clearly."
+        )
+
+    if task_type:
+        return f"Task type: {task_type}."
+
+    return ""
