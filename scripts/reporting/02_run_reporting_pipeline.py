@@ -20,10 +20,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -138,7 +141,7 @@ def infer_model_key(
 def build_output_paths(
     output_dir: Path,
     model_key: str,
-) -> tuple[Path, Path]:
+) -> tuple[Path, Path, Path]:
     json_output = (
         output_dir
         / f"{model_key}_diagnostic_report.json"
@@ -149,12 +152,356 @@ def build_output_paths(
         / f"{model_key}_diagnostic_report.md"
     )
 
-    return json_output, markdown_output
+    docx_output = (
+        output_dir
+        / f"{model_key}_diagnostic_report.docx"
+    )
+
+    return json_output, markdown_output, docx_output
+
+
+def clean_inline_markdown(text: str) -> str:
+    text = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", text)
+    text = re.sub(r"`([^`]*)`", r"\1", text)
+
+    for marker in ["**", "__", "*", "_"]:
+        text = text.replace(marker, "")
+
+    return text.strip()
+
+
+def xml_text(text: str) -> str:
+    return escape(text, {'"': "&quot;"})
+
+
+def docx_paragraph(
+    text: str,
+    style: str | None = None,
+) -> str:
+    text_xml = xml_text(text)
+    style_xml = ""
+    if style:
+        style_xml = (
+            "<w:pPr>"
+            f'<w:pStyle w:val="{style}"/>'
+            "</w:pPr>"
+        )
+
+    return (
+        "<w:p>"
+        f"{style_xml}"
+        "<w:r>"
+        f'<w:t xml:space="preserve">{text_xml}</w:t>'
+        "</w:r>"
+        "</w:p>"
+    )
+
+
+def is_table_separator(cells: list[str]) -> bool:
+    if not cells:
+        return False
+
+    return all(
+        bool(re.fullmatch(r":?-{3,}:?", cell.strip()))
+        for cell in cells
+    )
+
+
+def parse_table_row(line: str) -> list[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+
+    return [
+        clean_inline_markdown(cell)
+        for cell in stripped.split("|")
+    ]
+
+
+def docx_table(rows: list[list[str]]) -> str:
+    if not rows:
+        return ""
+
+    max_columns = max(len(row) for row in rows)
+    cell_width = max(1200, int(9000 / max_columns))
+
+    row_xml_parts: list[str] = []
+    for row in rows:
+        padded_row = row + [""] * (max_columns - len(row))
+        cell_xml_parts = []
+        for cell in padded_row:
+            cell_xml_parts.append(
+                "<w:tc>"
+                "<w:tcPr>"
+                f'<w:tcW w:w="{cell_width}" w:type="dxa"/>'
+                "</w:tcPr>"
+                f"{docx_paragraph(cell)}"
+                "</w:tc>"
+            )
+        row_xml_parts.append(
+            "<w:tr>"
+            f"{''.join(cell_xml_parts)}"
+            "</w:tr>"
+        )
+
+    borders = (
+        "<w:tblBorders>"
+        '<w:top w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>'
+        '<w:left w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>'
+        '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>'
+        '<w:right w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>'
+        '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>'
+        '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>'
+        "</w:tblBorders>"
+    )
+
+    return (
+        "<w:tbl>"
+        "<w:tblPr>"
+        '<w:tblW w:w="0" w:type="auto"/>'
+        f"{borders}"
+        "</w:tblPr>"
+        f"{''.join(row_xml_parts)}"
+        "</w:tbl>"
+    )
+
+
+def markdown_to_docx(markdown_path: Path, docx_path: Path) -> None:
+    lines = markdown_path.read_text(encoding="utf-8").splitlines()
+    body_parts: list[str] = []
+    index = 0
+    in_code_block = False
+
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.strip()
+
+        if stripped.startswith("```"):
+            in_code_block = not in_code_block
+            index += 1
+            continue
+
+        if in_code_block:
+            if stripped:
+                body_parts.append(
+                    docx_paragraph(
+                        stripped,
+                        style="CodeBlock",
+                    )
+                )
+            index += 1
+            continue
+
+        if not stripped:
+            index += 1
+            continue
+
+        if stripped.startswith("|") and "|" in stripped[1:]:
+            rows: list[list[str]] = []
+            while index < len(lines):
+                table_line = lines[index].strip()
+                if not (table_line.startswith("|") and "|" in table_line[1:]):
+                    break
+                cells = parse_table_row(table_line)
+                if not is_table_separator(cells):
+                    rows.append(cells)
+                index += 1
+            body_parts.append(docx_table(rows))
+            continue
+
+        heading_match = re.match(r"^(#{1,6})\s+(.+)$", stripped)
+        if heading_match:
+            level = min(len(heading_match.group(1)), 3)
+            body_parts.append(
+                docx_paragraph(
+                    clean_inline_markdown(heading_match.group(2)),
+                    style=f"Heading{level}",
+                )
+            )
+            index += 1
+            continue
+
+        bullet_match = re.match(r"^[-+]\s+(.+)$", stripped)
+        if bullet_match:
+            body_parts.append(
+                docx_paragraph(
+                    f"- {clean_inline_markdown(bullet_match.group(1))}"
+                )
+            )
+            index += 1
+            continue
+
+        numbered_match = re.match(r"^\d+[.)]\s+(.+)$", stripped)
+        if numbered_match:
+            body_parts.append(
+                docx_paragraph(
+                    clean_inline_markdown(stripped)
+                )
+            )
+            index += 1
+            continue
+
+        body_parts.append(
+            docx_paragraph(
+                clean_inline_markdown(stripped)
+            )
+        )
+        index += 1
+
+    document_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" '
+        'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+        'xmlns:o="urn:schemas-microsoft-com:office:office" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" '
+        'xmlns:v="urn:schemas-microsoft-com:vml" '
+        'xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" '
+        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+        'xmlns:w10="urn:schemas-microsoft-com:office:word" '
+        'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" '
+        'xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" '
+        'xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" '
+        'xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" '
+        'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" '
+        'mc:Ignorable="w14 wp14">'
+        "<w:body>"
+        f"{''.join(body_parts)}"
+        "<w:sectPr>"
+        '<w:pgSz w:w="12240" w:h="15840"/>'
+        '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" '
+        'w:header="720" w:footer="720" w:gutter="0"/>'
+        "</w:sectPr>"
+        "</w:body>"
+        "</w:document>"
+    )
+
+    styles_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
+        '<w:name w:val="Normal"/>'
+        '<w:qFormat/>'
+        "</w:style>"
+        '<w:style w:type="paragraph" w:styleId="Heading1">'
+        '<w:name w:val="heading 1"/>'
+        '<w:basedOn w:val="Normal"/>'
+        '<w:next w:val="Normal"/>'
+        '<w:qFormat/>'
+        '<w:pPr><w:spacing w:before="240" w:after="120"/></w:pPr>'
+        '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>'
+        "</w:style>"
+        '<w:style w:type="paragraph" w:styleId="Heading2">'
+        '<w:name w:val="heading 2"/>'
+        '<w:basedOn w:val="Normal"/>'
+        '<w:next w:val="Normal"/>'
+        '<w:qFormat/>'
+        '<w:pPr><w:spacing w:before="200" w:after="100"/></w:pPr>'
+        '<w:rPr><w:b/><w:sz w:val="26"/></w:rPr>'
+        "</w:style>"
+        '<w:style w:type="paragraph" w:styleId="Heading3">'
+        '<w:name w:val="heading 3"/>'
+        '<w:basedOn w:val="Normal"/>'
+        '<w:next w:val="Normal"/>'
+        '<w:qFormat/>'
+        '<w:pPr><w:spacing w:before="160" w:after="80"/></w:pPr>'
+        '<w:rPr><w:b/><w:sz w:val="22"/></w:rPr>'
+        "</w:style>"
+        '<w:style w:type="paragraph" w:styleId="CodeBlock">'
+        '<w:name w:val="Code Block"/>'
+        '<w:basedOn w:val="Normal"/>'
+        '<w:pPr><w:spacing w:before="60" w:after="60"/></w:pPr>'
+        '<w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="19"/></w:rPr>'
+        "</w:style>"
+        "</w:styles>"
+    )
+
+    content_types_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '<Override PartName="/word/styles.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+        '<Override PartName="/docProps/core.xml" '
+        'ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+        '<Override PartName="/docProps/app.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
+        "</Types>"
+    )
+
+    package_rels_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+        'Target="word/document.xml"/>'
+        '<Relationship Id="rId2" '
+        'Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" '
+        'Target="docProps/core.xml"/>'
+        '<Relationship Id="rId3" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" '
+        'Target="docProps/app.xml"/>'
+        "</Relationships>"
+    )
+
+    document_rels_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
+        'Target="styles.xml"/>'
+        "</Relationships>"
+    )
+
+    core_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:dcterms="http://purl.org/dc/terms/" '
+        'xmlns:dcmitype="http://purl.org/dc/dcmitype/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        "<dc:title>EvalAgent Diagnostic Report</dc:title>"
+        "<dc:creator>EvalAgent</dc:creator>"
+        "</cp:coreProperties>"
+    )
+
+    app_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
+        'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+        "<Application>EvalAgent</Application>"
+        "</Properties>"
+    )
+
+    docx_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+    with zipfile.ZipFile(
+        docx_path,
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+    ) as archive:
+        archive.writestr("[Content_Types].xml", content_types_xml)
+        archive.writestr("_rels/.rels", package_rels_xml)
+        archive.writestr("word/document.xml", document_xml)
+        archive.writestr("word/styles.xml", styles_xml)
+        archive.writestr("word/_rels/document.xml.rels", document_rels_xml)
+        archive.writestr("docProps/core.xml", core_xml)
+        archive.writestr("docProps/app.xml", app_xml)
 
 
 def print_final_summary(
     report_path: Path,
     markdown_path: Path,
+    docx_path: Path,
     error_count: int,
 ) -> None:
     report = read_json(report_path)
@@ -242,6 +589,10 @@ def print_final_summary(
         "Markdown report:",
         markdown_path,
     )
+    print(
+        "DOCX report:",
+        docx_path,
+    )
 
 
 def main() -> None:
@@ -313,6 +664,27 @@ def main() -> None:
     )
 
     parser.add_argument(
+        "--recommendation-trace",
+        type=Path,
+        default=None,
+        help="Optional KAG-lite recommendation trace JSONL.",
+    )
+
+    parser.add_argument(
+        "--stability-report",
+        type=Path,
+        default=None,
+        help="Optional prediction stability report JSON.",
+    )
+
+    parser.add_argument(
+        "--kag-dir",
+        type=Path,
+        default=None,
+        help="Optional directory containing global KAG profile JSONL files.",
+    )
+
+    parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Overwrite existing report files.",
@@ -336,6 +708,20 @@ def main() -> None:
         error_path,
         "Error cases file",
     )
+    if args.recommendation_trace is not None:
+        validate_file(
+            args.recommendation_trace.resolve(),
+            "Recommendation trace file",
+        )
+    if args.stability_report is not None:
+        validate_file(
+            args.stability_report.resolve(),
+            "Prediction stability report",
+        )
+    if args.kag_dir is not None and not args.kag_dir.resolve().is_dir():
+        raise NotADirectoryError(
+            f"KAG profile directory does not exist: {args.kag_dir.resolve()}"
+        )
 
     if args.min_samples <= 0:
         raise ValueError(
@@ -365,7 +751,7 @@ def main() -> None:
         fallback=args.model_key,
     )
 
-    json_output, markdown_output = (
+    json_output, markdown_output, docx_output = (
         build_output_paths(
             output_dir=output_dir,
             model_key=model_key,
@@ -378,6 +764,7 @@ def main() -> None:
             for path in [
                 json_output,
                 markdown_output,
+                docx_output,
             ]
             if path.exists()
         ]
@@ -419,10 +806,31 @@ def main() -> None:
         "--max-error-cases",
         str(args.max_error_cases),
     ]
+    if args.recommendation_trace is not None:
+        command.extend(
+            [
+                "--recommendation-trace",
+                str(args.recommendation_trace.resolve()),
+            ]
+        )
+    if args.stability_report is not None:
+        command.extend(
+            [
+                "--stability-report",
+                str(args.stability_report.resolve()),
+            ]
+        )
+    if args.kag_dir is not None:
+        command.extend(
+            [
+                "--kag-dir",
+                str(args.kag_dir.resolve()),
+            ]
+        )
 
     run_command(
         command,
-        "Step 1/2: Building diagnostic report",
+        "Step 1/3: Building diagnostic report",
     )
 
     validate_file(
@@ -434,13 +842,46 @@ def main() -> None:
         "Generated Markdown report",
     )
 
+    print()
+    print("=" * 80)
+    print("Step 2/3: Exporting Word report")
+    print("=" * 80)
+    markdown_to_docx(
+        markdown_path=markdown_output,
+        docx_path=docx_output,
+    )
+    validate_file(
+        docx_output,
+        "Generated DOCX report",
+    )
+    report_data = read_json(json_output)
+    output_files = report_data.setdefault(
+        "output_files",
+        {},
+    )
+    if isinstance(output_files, dict):
+        output_files["docx"] = str(docx_output.resolve())
+        json_output.write_text(
+            json.dumps(
+                report_data,
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    print(
+        "DOCX report exists:",
+        docx_output.exists(),
+    )
+
     error_count = count_jsonl_rows(
         error_path
     )
 
     print()
     print("=" * 80)
-    print("Step 2/2: Validating generated reports")
+    print("Step 3/3: Validating generated reports")
     print("=" * 80)
     print(
         "JSON report exists:",
@@ -451,6 +892,10 @@ def main() -> None:
         markdown_output.exists(),
     )
     print(
+        "DOCX report exists:",
+        docx_output.exists(),
+    )
+    print(
         "Error cases:",
         error_count,
     )
@@ -458,6 +903,7 @@ def main() -> None:
     print_final_summary(
         report_path=json_output,
         markdown_path=markdown_output,
+        docx_path=docx_output,
         error_count=error_count,
     )
 
