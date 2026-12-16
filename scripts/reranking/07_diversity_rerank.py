@@ -407,6 +407,7 @@ def build_summary(
     selected_rows: list[dict[str, Any]],
     diagnostics: dict[str, Any],
     budget: int,
+    input_path: Path,
     output_path: Path,
 ) -> dict[str, Any]:
     f_values = [
@@ -425,7 +426,7 @@ def build_summary(
     ]
 
     return {
-        "input_file": str(DEFAULT_INPUT_FILE),
+        "input_file": str(input_path),
         "output_file": str(output_path),
         "input_sample_count": len(input_rows),
         "requested_budget": budget,
@@ -545,6 +546,7 @@ def main() -> None:
         selected_rows=selected_rows,
         diagnostics=diagnostics,
         budget=args.budget,
+        input_path=args.input.resolve(),
         output_path=args.output.resolve(),
     )
 

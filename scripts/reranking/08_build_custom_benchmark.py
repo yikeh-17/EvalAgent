@@ -13,9 +13,11 @@ when --output is not explicitly specified.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter
+from math import ceil
 from pathlib import Path
 from statistics import mean
 from typing import Any
@@ -81,6 +83,13 @@ def count_field(rows: list[dict[str, Any]], field: str) -> dict[str, int]:
     return dict(counter.most_common())
 
 
+def normalize_bucket(value: Any) -> str:
+    if value is None:
+        return "unknown"
+    text = str(value).strip()
+    return text if text else "unknown"
+
+
 # ---------------------------------------------------------------------------
 # Query profile loading
 # ---------------------------------------------------------------------------
@@ -127,6 +136,10 @@ def resolve_params(
         "difficulty": args.difficulty,
         "task_type": args.task_type,
         "target_tasks": [],
+        "target_domains": [],
+        "target_abilities": [],
+        "preferred_datasets": [],
+        "preferred_difficulties": [],
         "model_description": None,
         "retrieval_query_text": None,
         "params_source": "cli_only",
@@ -154,6 +167,10 @@ def resolve_params(
 
         # Target tasks for coverage validation (not used as a single-filter)
         params["target_tasks"] = profile.get("target_tasks", [])
+        params["target_domains"] = profile.get("target_domains", [])
+        params["target_abilities"] = profile.get("target_abilities", [])
+        params["preferred_datasets"] = profile.get("preferred_datasets", [])
+        params["preferred_difficulties"] = profile.get("preferred_difficulties", [])
         params["model_description"] = profile.get("model_description")
         params["retrieval_query_text"] = profile.get("_retrieval_query_text")
 
@@ -213,6 +230,419 @@ def validate_task_coverage(
     return missing
 
 
+def select_ranked_rows(
+    rows: list[dict[str, Any]],
+    budget: int,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    selected_rows = rows[:budget]
+    return selected_rows, {
+        "selection_mode": "ranked",
+        "requested_budget": budget,
+        "selected_count": len(selected_rows),
+    }
+
+
+def select_balanced_rows(
+    rows: list[dict[str, Any]],
+    budget: int,
+    max_dataset_ratio: float,
+    max_task_ratio: float,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """
+    Select a balanced benchmark while preserving the incoming rank order.
+
+    The first pass enforces both dataset and task caps. If the candidate pool
+    cannot fill the requested budget under those caps, the second pass relaxes
+    the task cap, and the final pass relaxes all caps. This keeps the benchmark
+    complete without inventing samples or discarding relevance entirely.
+    """
+    dataset_cap = max(1, ceil(budget * max_dataset_ratio))
+    task_cap = max(1, ceil(budget * max_task_ratio))
+
+    selected_rows: list[dict[str, Any]] = []
+    selected_ids: set[int] = set()
+    dataset_counts: Counter[str] = Counter()
+    task_counts: Counter[str] = Counter()
+
+    def maybe_select(
+        row_index: int,
+        row: dict[str, Any],
+        enforce_dataset_cap: bool,
+        enforce_task_cap: bool,
+    ) -> None:
+        if len(selected_rows) >= budget or row_index in selected_ids:
+            return
+
+        dataset_name = normalize_bucket(
+            row.get("dataset_name")
+            or row.get("dataset")
+        )
+        task_type = normalize_bucket(
+            row.get("task_type")
+        )
+
+        if enforce_dataset_cap and dataset_counts[dataset_name] >= dataset_cap:
+            return
+        if enforce_task_cap and task_counts[task_type] >= task_cap:
+            return
+
+        selected_rows.append(row)
+        selected_ids.add(row_index)
+        dataset_counts[dataset_name] += 1
+        task_counts[task_type] += 1
+
+    for index, row in enumerate(rows):
+        maybe_select(
+            index,
+            row,
+            enforce_dataset_cap=True,
+            enforce_task_cap=True,
+        )
+
+    for index, row in enumerate(rows):
+        maybe_select(
+            index,
+            row,
+            enforce_dataset_cap=True,
+            enforce_task_cap=False,
+        )
+
+    for index, row in enumerate(rows):
+        maybe_select(
+            index,
+            row,
+            enforce_dataset_cap=False,
+            enforce_task_cap=False,
+        )
+
+    stats = {
+        "selection_mode": "balanced",
+        "requested_budget": budget,
+        "selected_count": len(selected_rows),
+        "max_dataset_ratio": max_dataset_ratio,
+        "max_task_ratio": max_task_ratio,
+        "dataset_cap": dataset_cap,
+        "task_cap": task_cap,
+        "cap_relaxed": len(selected_rows) > 0
+        and (
+            any(count > dataset_cap for count in dataset_counts.values())
+            or any(count > task_cap for count in task_counts.values())
+        ),
+        "selected_by_dataset": dict(dataset_counts.most_common()),
+        "selected_by_task_type": dict(task_counts.most_common()),
+    }
+    return selected_rows, stats
+
+
+
+# ---------------------------------------------------------------------------
+# KAG-lite recommendation trace
+# ---------------------------------------------------------------------------
+
+def stable_hash(value: Any, length: int = 16) -> str:
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:length]
+
+
+def normalize_list(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    text = str(value).strip()
+    return [text] if text else []
+
+
+def sample_identifier(row: dict[str, Any]) -> str:
+    for field in ["sample_id", "pilot_id", "id", "original_id", "zvec_id"]:
+        value = str(row.get(field) or "").strip()
+        if value:
+            return value
+    return stable_hash(row)
+
+
+def build_matched_requirement_terms(row: dict[str, Any], params: dict[str, Any]) -> dict[str, list[str]]:
+    row_domains = set(normalize_list(row.get("domain")))
+    row_tasks = set(normalize_list(row.get("task_type")))
+    row_abilities = set(normalize_list(row.get("ability")))
+    row_datasets = set(normalize_list(row.get("dataset_name") or row.get("dataset")))
+    row_difficulties = set(normalize_list(row.get("difficulty")))
+
+    return {
+        "domains": sorted(row_domains & set(normalize_list(params.get("target_domains")))),
+        "tasks": sorted(row_tasks & set(normalize_list(params.get("target_tasks")))),
+        "abilities": sorted(row_abilities & set(normalize_list(params.get("target_abilities")))),
+        "datasets": sorted(row_datasets & set(normalize_list(params.get("preferred_datasets")))),
+        "difficulties": sorted(row_difficulties & set(normalize_list(params.get("preferred_difficulties")))),
+    }
+
+
+def quality_flags(row: dict[str, Any]) -> list[str]:
+    flags: list[str] = []
+    for field in ["R_i", "V_i", "F_i"]:
+        if row.get(field) is None:
+            flags.append(f"missing_{field}")
+    for field in ["dataset_name", "task_type", "difficulty", "domain"]:
+        if normalize_bucket(row.get(field)).lower() == "unknown":
+            flags.append(f"unknown_{field}")
+    if not normalize_list(row.get("ability")):
+        flags.append("missing_ability")
+    if not str(row.get("question") or "").strip():
+        flags.append("missing_question")
+    if not str(row.get("reference_answer") or row.get("answer") or "").strip():
+        flags.append("missing_reference_answer")
+    return flags
+
+
+def build_selection_reason(
+    row: dict[str, Any],
+    params: dict[str, Any],
+    selection_mode: str,
+    matched_terms: dict[str, list[str]],
+) -> str:
+    reasons: list[str] = []
+    r_i = to_float(row.get("R_i"), default=0.0)
+    v_i = to_float(row.get("V_i"), default=0.0)
+    f_i = to_float(row.get("F_i"), default=0.0)
+
+    if any(matched_terms.values()):
+        matched_text = []
+        for label, values in matched_terms.items():
+            if values:
+                matched_text.append(f"{label}={','.join(values)}")
+        reasons.append("matches requirement constraints: " + "; ".join(matched_text))
+    elif r_i > 0:
+        reasons.append("retrieved by semantic similarity to the generated retrieval query")
+
+    if r_i >= 0.5:
+        reasons.append(f"high semantic relevance R_i={r_i:.3f}")
+    elif r_i > 0:
+        reasons.append(f"semantic relevance R_i={r_i:.3f}")
+
+    if v_i >= 0.75:
+        reasons.append(f"high evaluation value V_i={v_i:.3f}")
+    elif v_i > 0:
+        reasons.append(f"evaluation value V_i={v_i:.3f}")
+
+    if f_i > 0:
+        reasons.append(f"fused rank score F_i={f_i:.3f}")
+    k_i = to_float(row.get("K_i"), default=0.0)
+    if k_i > 0:
+        reasons.append(f"KAG memory score K_i={k_i:.3f}")
+    kag_reason = str(row.get("kag_reason") or "").strip()
+    if kag_reason:
+        reasons.append("KAG reason: " + kag_reason)
+
+    diversity_reasons = normalize_list(row.get("diversity_reasons"))
+    if diversity_reasons:
+        reasons.append("adds diversity: " + ", ".join(diversity_reasons))
+
+    if selection_mode == "balanced":
+        reasons.append("selected in balanced mode to preserve rank while limiting dataset/task concentration")
+    else:
+        reasons.append("selected in ranked mode by final rerank order")
+
+    return "; ".join(reasons)
+
+
+def build_recommendation_trace_rows(
+    selected_rows: list[dict[str, Any]],
+    params: dict[str, Any],
+    selection_stats: dict[str, Any],
+    input_path: Path,
+    output_path: Path,
+    run_id: str | None,
+    requirement: str | None,
+) -> list[dict[str, Any]]:
+    trace_rows: list[dict[str, Any]] = []
+    effective_run_id = run_id or output_path.parent.parent.name
+    requirement_text = requirement or params.get("model_description") or ""
+    requirement_id = "requirement:" + stable_hash(requirement_text or params)
+
+    for selection_rank, row in enumerate(selected_rows, start=1):
+        sid = sample_identifier(row)
+        matched_terms = build_matched_requirement_terms(row, params)
+        flags = quality_flags(row)
+        trace_rows.append(
+            {
+                "trace_version": "kag_lite_recommendation_trace_v1",
+                "run_id": effective_run_id,
+                "requirement_id": requirement_id,
+                "requirement": requirement_text,
+                "node_id": f"selection:{effective_run_id}:{selection_rank}:{sid}",
+                "node_type": "BenchmarkSelection",
+                "sample_node_id": f"sample:{sid}",
+                "sample_id": sid,
+                "pilot_id": row.get("pilot_id"),
+                "dataset_name": row.get("dataset_name") or row.get("dataset"),
+                "question": row.get("question"),
+                "domain": row.get("domain"),
+                "task_type": row.get("task_type"),
+                "ability": row.get("ability"),
+                "difficulty": row.get("difficulty"),
+                "scores": {
+                    "R_i": rounded(to_float(row.get("R_i"))) if row.get("R_i") is not None else None,
+                    "V_i": rounded(to_float(row.get("V_i"))) if row.get("V_i") is not None else None,
+                    "F_i": rounded(to_float(row.get("F_i"))) if row.get("F_i") is not None else None,
+                    "K_i": rounded(to_float(row.get("K_i"))) if row.get("K_i") is not None else None,
+                    "F_i_without_K": rounded(to_float(row.get("F_i_without_K"))) if row.get("F_i_without_K") is not None else None,
+                    "diversity_bonus": rounded(to_float(row.get("diversity_bonus"))) if row.get("diversity_bonus") is not None else None,
+                    "diversity_adjusted_score": rounded(to_float(row.get("diversity_adjusted_score"))) if row.get("diversity_adjusted_score") is not None else None,
+                },
+                "ranks": {
+                    "zvec_rank": row.get("zvec_rank"),
+                    "relevance_rank": row.get("relevance_rank"),
+                    "fused_rank": row.get("fused_rank"),
+                    "kag_rank": row.get("kag_rank"),
+                    "pre_kag_fused_rank": row.get("pre_kag_fused_rank"),
+                    "diversity_rank": row.get("diversity_rank"),
+                    "selection_rank": selection_rank,
+                },
+                "selection": {
+                    "selection_mode": selection_stats.get("selection_mode"),
+                    "requested_budget": selection_stats.get("requested_budget"),
+                    "matched_requirement_terms": matched_terms,
+                    "selection_reason": build_selection_reason(row, params, str(selection_stats.get("selection_mode")), matched_terms),
+                    "diversity_reasons": normalize_list(row.get("diversity_reasons")),
+                    "kag_reason": row.get("kag_reason"),
+                    "kag_subscores": row.get("kag_subscores"),
+                    "kag_known_error_model_hit": row.get("kag_known_error_model_hit"),
+                    "quality_flags": flags,
+                },
+                "action": {
+                    "type": "select_benchmark_sample",
+                    "input_candidate_file": str(input_path),
+                    "output_benchmark_file": str(output_path),
+                },
+                "observation": {
+                    "selected": True,
+                    "selection_rank": selection_rank,
+                    "candidate_source": row.get("relevance_method") or row.get("source") or "unknown",
+                    "value_match_method": row.get("value_match_method"),
+                    "fusion_formula": row.get("fusion_formula"),
+                },
+                "verification": {
+                    "status": "ok" if not flags else "warn",
+                    "quality_flags": flags,
+                },
+            }
+        )
+
+    return trace_rows
+
+
+def summarize_trace_rows(trace_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    score_keys = ["R_i", "V_i", "F_i", "K_i"]
+    score_summary: dict[str, Any] = {}
+    for key in score_keys:
+        values = [row["scores"].get(key) for row in trace_rows if row.get("scores", {}).get(key) is not None]
+        score_summary[f"mean_{key}"] = rounded(mean(values)) if values else None
+
+    quality_counter: Counter[str] = Counter()
+    for row in trace_rows:
+        quality_counter.update(row.get("selection", {}).get("quality_flags", []))
+
+    return {
+        "trace_version": "kag_lite_recommendation_trace_v1",
+        "selected_count": len(trace_rows),
+        "by_dataset": count_field(trace_rows, "dataset_name"),
+        "by_task_type": count_field(trace_rows, "task_type"),
+        "by_difficulty": count_field(trace_rows, "difficulty"),
+        "score_summary": score_summary,
+        "quality_flag_counts": dict(quality_counter.most_common()),
+    }
+
+
+def build_run_graph(
+    trace_rows: list[dict[str, Any]],
+    params: dict[str, Any],
+    selection_stats: dict[str, Any],
+    input_path: Path,
+    output_path: Path,
+    trace_path: Path,
+    run_id: str | None,
+    requirement: str | None,
+) -> dict[str, Any]:
+    effective_run_id = run_id or output_path.parent.parent.name
+    requirement_text = requirement or params.get("model_description") or ""
+    requirement_node = "requirement:" + stable_hash(requirement_text or params)
+    nodes = [
+        {"node_id": f"run:{effective_run_id}", "node_type": "Run", "attrs": {"run_id": effective_run_id}},
+        {"node_id": requirement_node, "node_type": "Requirement", "attrs": {"text": requirement_text}},
+        {"node_id": f"action:{effective_run_id}:build_custom_benchmark", "node_type": "Action", "attrs": {"selection_mode": selection_stats.get("selection_mode")}},
+        {"node_id": f"candidate_set:{stable_hash(str(input_path))}", "node_type": "CandidateSet", "attrs": {"path": str(input_path)}},
+        {"node_id": f"benchmark:{stable_hash(str(output_path))}", "node_type": "Benchmark", "attrs": {"path": str(output_path), "selected_count": len(trace_rows)}},
+        {"node_id": f"trace:{stable_hash(str(trace_path))}", "node_type": "TraceFile", "attrs": {"path": str(trace_path)}},
+    ]
+    edges = [
+        {"src": f"run:{effective_run_id}", "rel": "has_requirement", "dst": requirement_node, "attrs": {}},
+        {"src": requirement_node, "rel": "drives", "dst": f"action:{effective_run_id}:build_custom_benchmark", "attrs": {}},
+        {"src": f"candidate_set:{stable_hash(str(input_path))}", "rel": "input_to", "dst": f"action:{effective_run_id}:build_custom_benchmark", "attrs": {}},
+        {"src": f"action:{effective_run_id}:build_custom_benchmark", "rel": "produces", "dst": f"benchmark:{stable_hash(str(output_path))}", "attrs": {}},
+        {"src": f"benchmark:{stable_hash(str(output_path))}", "rel": "explained_by", "dst": f"trace:{stable_hash(str(trace_path))}", "attrs": {}},
+    ]
+    for row in trace_rows[:200]:
+        sample_node = row.get("sample_node_id")
+        nodes.append({"node_id": sample_node, "node_type": "Sample", "attrs": {"dataset_name": row.get("dataset_name"), "task_type": row.get("task_type"), "ability": row.get("ability"), "difficulty": row.get("difficulty")}})
+        edges.append({"src": f"benchmark:{stable_hash(str(output_path))}", "rel": "contains", "dst": sample_node, "attrs": {"selection_rank": row.get("ranks", {}).get("selection_rank")}})
+    return {
+        "graph_version": "kag_lite_run_graph_v1",
+        "run_id": effective_run_id,
+        "generated_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+        "summary": summarize_trace_rows(trace_rows),
+        "source_files": {
+            "candidate_input": str(input_path),
+            "benchmark": str(output_path),
+            "recommendation_trace": str(trace_path),
+        },
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
+def write_recommendation_trace(
+    trace_path: Path | None,
+    run_graph_path: Path | None,
+    selected_rows: list[dict[str, Any]],
+    params: dict[str, Any],
+    selection_stats: dict[str, Any],
+    input_path: Path,
+    output_path: Path,
+    run_id: str | None,
+    requirement: str | None,
+) -> tuple[Path | None, Path | None]:
+    if trace_path is None and run_graph_path is None:
+        return None, None
+
+    trace_rows = build_recommendation_trace_rows(
+        selected_rows=selected_rows,
+        params=params,
+        selection_stats=selection_stats,
+        input_path=input_path,
+        output_path=output_path,
+        run_id=run_id,
+        requirement=requirement,
+    )
+
+    if trace_path is not None:
+        write_jsonl(trace_path, trace_rows)
+
+    if run_graph_path is not None:
+        graph_trace_path = trace_path or output_path.with_suffix(".recommendation_trace.jsonl")
+        run_graph = build_run_graph(
+            trace_rows=trace_rows,
+            params=params,
+            selection_stats=selection_stats,
+            input_path=input_path,
+            output_path=output_path,
+            trace_path=graph_trace_path,
+            run_id=run_id,
+            requirement=requirement,
+        )
+        write_json(run_graph_path, run_graph)
+
+    return trace_path, run_graph_path
+
 # ---------------------------------------------------------------------------
 # Output path & summary
 # ---------------------------------------------------------------------------
@@ -246,8 +676,11 @@ def build_summary(
     filter_stats: dict[str, int],
     params: dict[str, Any],
     missing_tasks: list[str],
+    selection_stats: dict[str, Any],
     input_path: Path,
     output_path: Path,
+    recommendation_trace_path: Path | None = None,
+    run_graph_path: Path | None = None,
 ) -> dict[str, Any]:
     f_values = [to_float(r.get("F_i")) for r in selected_rows]
     r_values = [to_float(r.get("R_i")) for r in selected_rows]
@@ -264,6 +697,7 @@ def build_summary(
             "budget": params["budget"],
         },
         "filter_stats": filter_stats,
+        "selection": selection_stats,
         "actual_selected_count": len(selected_rows),
         "is_incomplete": len(selected_rows) < params["budget"],
         "mean_F_i": rounded(mean(f_values)) if f_values else None,
@@ -273,6 +707,11 @@ def build_summary(
         "by_difficulty": count_field(selected_rows, "difficulty"),
         "by_task_type": count_field(selected_rows, "task_type"),
     }
+
+    if recommendation_trace_path is not None:
+        summary["recommendation_trace"] = str(recommendation_trace_path)
+    if run_graph_path is not None:
+        summary["run_graph"] = str(run_graph_path)
 
     # Requirement traceability (only present when driven by query profile)
     if params["model_description"] is not None:
@@ -311,8 +750,38 @@ def main() -> None:
     parser.add_argument("--dataset", type=str, default=None)
     parser.add_argument("--difficulty", type=str, default=None)
     parser.add_argument("--task_type", type=str, default=None)
+    parser.add_argument(
+        "--selection-mode",
+        choices=["ranked", "balanced"],
+        default="ranked",
+        help=(
+            "ranked keeps the original top-N behavior. balanced preserves rank "
+            "order but applies dataset/task caps before relaxing them if needed."
+        ),
+    )
+    parser.add_argument(
+        "--max-dataset-ratio",
+        type=float,
+        default=0.66,
+        help="Balanced mode cap for one dataset's share of the benchmark.",
+    )
+    parser.add_argument(
+        "--max-task-ratio",
+        type=float,
+        default=0.50,
+        help="Balanced mode cap for one task type's share of the benchmark.",
+    )
+    parser.add_argument("--run-id", type=str, default=None, help="Optional run id for KAG-lite trace records.")
+    parser.add_argument("--requirement", type=str, default=None, help="Optional raw requirement text for KAG-lite trace records.")
+    parser.add_argument("--recommendation-trace", type=Path, default=None, help="Optional KAG-lite selected-sample trace JSONL output.")
+    parser.add_argument("--run-graph", type=Path, default=None, help="Optional KAG-lite run graph JSON output.")
 
     args = parser.parse_args()
+
+    if not (0 < args.max_dataset_ratio <= 1):
+        raise ValueError("--max-dataset-ratio must be in (0, 1].")
+    if not (0 < args.max_task_ratio <= 1):
+        raise ValueError("--max-task-ratio must be in (0, 1].")
 
     # --- Load requirement profile ---
     query_file = args.query_file
@@ -343,7 +812,18 @@ def main() -> None:
             file=sys.stderr,
         )
 
-    final_rows = filtered_rows[: params["budget"]]
+    if args.selection_mode == "balanced":
+        final_rows, selection_stats = select_balanced_rows(
+            filtered_rows,
+            params["budget"],
+            max_dataset_ratio=args.max_dataset_ratio,
+            max_task_ratio=args.max_task_ratio,
+        )
+    else:
+        final_rows, selection_stats = select_ranked_rows(
+            filtered_rows,
+            params["budget"],
+        )
 
     # --- Task coverage validation ---
     missing_tasks = validate_task_coverage(final_rows, params["target_tasks"])
@@ -360,13 +840,28 @@ def main() -> None:
     # --- Write outputs ---
     write_jsonl(output_path, final_rows)
 
+    recommendation_trace_path, run_graph_path = write_recommendation_trace(
+        trace_path=args.recommendation_trace,
+        run_graph_path=args.run_graph,
+        selected_rows=final_rows,
+        params=params,
+        selection_stats=selection_stats,
+        input_path=args.input.resolve(),
+        output_path=output_path,
+        run_id=args.run_id,
+        requirement=args.requirement,
+    )
+
     summary = build_summary(
         selected_rows=final_rows,
         filter_stats=filter_stats,
         params=params,
         missing_tasks=missing_tasks,
+        selection_stats=selection_stats,
         input_path=args.input.resolve(),
         output_path=output_path,
+        recommendation_trace_path=recommendation_trace_path,
+        run_graph_path=run_graph_path,
     )
     summary_path = output_path.with_suffix(".summary.json")
     write_json(summary_path, summary)
@@ -378,9 +873,14 @@ def main() -> None:
     print(f"Filters: dataset={params['dataset']}, difficulty={params['difficulty']}, "
           f"task_type={params['task_type']}")
     print(f"Requested budget: {params['budget']}")
+    print(f"Selection mode:   {args.selection_mode}")
     print(f"Actual selected:   {len(final_rows)}")
     print(f"Output:  {output_path}")
     print(f"Summary: {summary_path}")
+    if recommendation_trace_path is not None:
+        print(f"Recommendation trace: {recommendation_trace_path}")
+    if run_graph_path is not None:
+        print(f"Run graph: {run_graph_path}")
     if len(final_rows) < params["budget"]:
         print("⚠️  INCOMPLETE: See warning above.")
     if missing_tasks:

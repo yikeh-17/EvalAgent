@@ -3,8 +3,10 @@
   "pilot_input": "data/value_pilot/pilot_250.jsonl",
   "smoke_input": "data/value_pilot/pilot_smoke_5.jsonl",
   "output_dir": "data/evaluation_runs/pilot_predictions",
-  "prompt": "Answer the question using only the information in the provided image. Return only the final answer. Do not include analysis or extra commentary unless the question explicitly asks for an explanation.",
+  "prompt": "Answer the question based on the provided image and the question context. Be direct and concise, but include the key evidence or reasoning when the question asks for diagnosis, explanation, trend analysis, parameter extraction, or next-step recommendations. Do not refuse with 'the image alone is insufficient' unless the plot is genuinely unreadable or the requested information is absent.",
   "request_timeout": 180,
   "max_retries": 5,
-  "retry_wait_seconds": 5
+  "retry_wait_seconds": 5,
+  "prediction_cache_enabled": true,
+  "prediction_cache_dir": "data/model_prediction_cache"
 }

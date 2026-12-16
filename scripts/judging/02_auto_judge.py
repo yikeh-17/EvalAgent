@@ -28,6 +28,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from evaluation_standards import (
+    get_numeric_tolerance,
+    get_standard_metadata,
+    normalize_dataset_name,
+)
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -98,6 +104,26 @@ def write_jsonl(
                 )
                 + "\n"
             )
+
+
+def write_json(
+    path: Path,
+    value: dict[str, Any],
+) -> None:
+    path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    path.write_text(
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 def normalize_text(
@@ -675,9 +701,67 @@ def infer_prediction_choice(
     return None
 
 
+def extract_final_answer(
+    text: str,
+) -> str:
+    normalized = str(text or "").strip()
+
+    patterns = [
+        r"(?:final answer|the answer is|answer is|answer)\s*[:：]?\s*(.+)$",
+        r"答案\s*[:：]?\s*(.+)$",
+    ]
+
+    for pattern in patterns:
+        match = re.search(
+            pattern,
+            normalized,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if match:
+            candidate = match.group(1).strip()
+            if candidate:
+                return candidate
+
+    return normalized
+
+
+def extract_yes_no_answer(
+    text: str,
+) -> str | None:
+    normalized = remove_common_prefixes(
+        normalize_text(text)
+    )
+
+    tokens = tokenize(
+        normalized
+    )
+
+    if not tokens:
+        return None
+
+    first_token = tokens[0]
+
+    if first_token in {
+        "yes",
+        "no",
+    }:
+        return first_token
+
+    return None
+
+
 def auto_judge(
     row: dict[str, Any],
 ) -> dict[str, Any]:
+    dataset_name = normalize_dataset_name(
+        row.get("dataset_name")
+        or row.get("dataset")
+    )
+
+    numeric_tolerance = get_numeric_tolerance(
+        dataset_name
+    )
+
     prediction = str(
         row.get(
             "prediction",
@@ -686,10 +770,9 @@ def auto_judge(
     ).strip()
 
     reference = str(
-        row.get(
-            "reference_answer",
-            "",
-        )
+        row.get("reference_answer")
+        or row.get("answer")
+        or ""
     ).strip()
 
     choices = (
@@ -698,6 +781,9 @@ def auto_judge(
     )
 
     output = dict(row)
+    output.update(
+        get_standard_metadata(row)
+    )
 
     if (
         row.get("prediction_status")
@@ -715,6 +801,7 @@ def auto_judge(
                     "Prediction status is not success."
                 ),
                 "needs_llm_judge": False,
+                "judge_error": row.get("judge_error"),
             }
         )
 
@@ -733,6 +820,7 @@ def auto_judge(
                     "Prediction is empty."
                 ),
                 "needs_llm_judge": False,
+                "judge_error": None,
             }
         )
 
@@ -751,15 +839,22 @@ def auto_judge(
                     "Reference answer is missing."
                 ),
                 "needs_llm_judge": False,
+                "judge_error": None,
             }
         )
 
         return output
 
+    comparison_prediction = prediction
+    if dataset_name == "MathVista":
+        comparison_prediction = extract_final_answer(
+            prediction
+        )
+
     normalized_prediction = (
         remove_common_prefixes(
             normalize_text(
-                prediction
+                comparison_prediction
             )
         )
     )
@@ -781,7 +876,7 @@ def auto_judge(
 
     prediction_choice = (
         infer_prediction_choice(
-            prediction,
+            comparison_prediction,
             choices,
         )
     )
@@ -800,7 +895,9 @@ def auto_judge(
                 "is_valid": 1,
                 "is_correct": is_correct,
                 "judge_method": (
-                    "choice_match"
+                    "multiple_choice_exact_match"
+                    if dataset_name == "ScienceQA"
+                    else "choice_match"
                 ),
                 "judge_confidence": 1.0,
                 "judge_reason": (
@@ -808,6 +905,43 @@ def auto_judge(
                     f"{reference_choice.upper()}, "
                     "prediction choice="
                     f"{prediction_choice.upper()}."
+                ),
+                "needs_llm_judge": False,
+            }
+        )
+
+        return output
+
+    reference_yes_no = extract_yes_no_answer(
+        reference
+    )
+
+    prediction_yes_no = extract_yes_no_answer(
+        comparison_prediction
+    )
+
+    if (
+        reference_yes_no is not None
+        and prediction_yes_no is not None
+    ):
+        is_correct = int(
+            reference_yes_no
+            == prediction_yes_no
+        )
+
+        output.update(
+            {
+                "is_valid": 1,
+                "is_correct": is_correct,
+                "judge_method": (
+                    "yes_no_polarity_match"
+                ),
+                "judge_confidence": 0.95,
+                "judge_reason": (
+                    "Reference yes/no polarity="
+                    f"{reference_yes_no}, "
+                    "prediction yes/no polarity="
+                    f"{prediction_yes_no}."
                 ),
                 "needs_llm_judge": False,
             }
@@ -839,8 +973,11 @@ def auto_judge(
 
     numeric_is_match, relative_error = (
         numeric_match(
-            prediction,
+            comparison_prediction,
             reference,
+            relative_tolerance=(
+                numeric_tolerance
+            ),
         )
     )
 
@@ -862,7 +999,8 @@ def auto_judge(
                 "judge_confidence": 0.98,
                 "judge_reason": (
                     "All reference numeric values "
-                    "match within configured tolerance."
+                    "match within dataset-specific "
+                    "tolerance."
                 ),
                 "numeric_relative_error": (
                     relative_error
@@ -907,7 +1045,7 @@ def auto_judge(
         return output
 
     f1_score = token_f1(
-        prediction,
+        comparison_prediction,
         reference,
     )
 
@@ -957,6 +1095,70 @@ def auto_judge(
     return output
 
 
+def summarize_audit(
+    output_rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    pending_rows = [
+        row
+        for row in output_rows
+        if row.get("needs_llm_judge")
+    ]
+
+    return {
+        "total_rows": len(output_rows),
+        "auto_resolved_rows": (
+            len(output_rows)
+            - len(pending_rows)
+        ),
+        "pending_llm_judge_rows": len(
+            pending_rows
+        ),
+        "judge_method_counts": dict(
+            Counter(
+                str(row.get("judge_method"))
+                for row in output_rows
+            )
+        ),
+        "pending_by_dataset": dict(
+            Counter(
+                str(
+                    row.get("dataset_name")
+                    or row.get("dataset")
+                    or "unknown"
+                )
+                for row in pending_rows
+            )
+        ),
+        "pending_by_task_type": dict(
+            Counter(
+                str(
+                    row.get("task_type")
+                    or "unknown"
+                )
+                for row in pending_rows
+            )
+        ),
+        "pending_by_domain": dict(
+            Counter(
+                str(
+                    row.get("domain")
+                    or "unknown"
+                )
+                for row in pending_rows
+            )
+        ),
+        "pending_by_difficulty": dict(
+            Counter(
+                str(
+                    row.get("difficulty")
+                    or "unknown"
+                )
+                for row in pending_rows
+            )
+        ),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
 
@@ -970,6 +1172,16 @@ def main() -> None:
         "--output",
         type=Path,
         default=DEFAULT_OUTPUT_FILE,
+    )
+
+    parser.add_argument(
+        "--audit-output",
+        type=Path,
+        default=None,
+        help=(
+            "Optional JSON audit summary for auto-judge "
+            "method counts and pending LLM judge distribution."
+        ),
     )
 
     args = parser.parse_args()
@@ -987,6 +1199,12 @@ def main() -> None:
         args.output.resolve(),
         output_rows,
     )
+
+    if args.audit_output is not None:
+        write_json(
+            args.audit_output.resolve(),
+            summarize_audit(output_rows),
+        )
 
     method_counts = Counter(
         row.get("judge_method")

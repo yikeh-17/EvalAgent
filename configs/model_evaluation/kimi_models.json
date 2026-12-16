@@ -9,6 +9,8 @@
       "base_url": "https://api.moonshot.cn/v1",
       "enabled": true,
       "max_output_tokens": 512,
+      "temperature": 0,
+      "top_p": 1,
       "disable_thinking": true,
       "request_timeout_seconds": 120
     }
