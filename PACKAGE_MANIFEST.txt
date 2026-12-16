@@ -1,0 +1,7 @@
+package_name=evalagent_skill_latest
+built_at=2026-07-31T09:32:46
+project_root=/home/tju/academic_benchmark_retrieval
+staging_dir=/home/tju/academic_benchmark_retrieval/dist/evalagent_skill_latest_build/evalagent
+zip_path=/Users/qw/Documents/DATAMEMORY/skill_packages/evalagent_skill_latest.zip
+file_count=77
+excluded=data/, logs/, backups/, .venv/, .git/, caches, generated runs, API keys

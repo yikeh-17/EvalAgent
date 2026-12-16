@@ -59,3 +59,10 @@ Thumbs.db
 # EvalAgent runtime outputs
 data/evaluation_runs/*
 !data/evaluation_runs/.gitkeep
+
+# Generated memory and inference caches
+data/kag/
+data/model_prediction_cache/
+data/judge_cache/
+data/api_jobs/
+data/evaluation_value/full_2500*

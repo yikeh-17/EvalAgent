@@ -2,9 +2,33 @@
 
 EvalAgent turns a natural-language evaluation request into a customized multimodal academic benchmark, runs target models, judges answers, and produces diagnostic reports.
 
+## Retrieval ablation
+
+How many of the 100 selected examples were previously answered incorrectly by `qwen_vl_plus`? The same frozen history, candidate pool, query and selection budget are used within each column.
+
+| Historical-Error Hit Rate@100 | Academic-5 · 2,500 · E5 text | Pilot · 250 · Qwen3-VL multimodal |
+|---|---:|---:|
+| Random sampling, 100 seeds (mean ± sample SD) | 35.35% ± 4.43% | 36.38% ± 3.71% |
+| Embedding similarity only | 31.0% | 39.0% |
+| Embedding + diversity reranking | 31.0% | 28.0% |
+| Relevance + evaluation value + reranking | 43.0% | 35.0% |
+| Full EvalAgent with historical memory | **55.0%** | 38.0% |
+
+On the full text pool, EvalAgent retrieved 24 more historical errors than vector search. On the multimodal pilot, it retrieved one fewer and increased distinct question texts from 84 to 100. Historical errors inform ranking, so this measures rediscovery of known failures. Generalization to unseen errors remains untested.
+
+[Experiment design and limitations (中文)](docs/retrieval_ablation.md) · [Full results](reports/ablation/full.json) · [Pilot results](reports/ablation/pilot.json)
+
+Replay from a clean checkout with Python 3.11+ and the standard library. No API key, images or model downloads are required.
+
+```bash
+python -m scripts.experiments.retrieval_ablation
+python -m scripts.experiments.retrieval_ablation --pilot
+python -m unittest discover -s tests -v
+```
+
 ## Skill Bundle vs Data Bundle
 
-This repository is the EvalAgent skill/code bundle. It does not contain the large runtime dataset.
+The root integrates the [competition code](https://github.com/QW1128/Evalagent/tree/11dba9413e25a00eac31843fa1d7ccd3f69fd668) with the original metadata, pilot artifacts and offline experiments. The [runtime release](https://github.com/yikeh-17/EvalAgent/releases/tag/v2026.07.31) supplies images, the Zvec index, full sample values and history profiles for live retrieval.
 
 - Skill bundle: `SKILL.md`, scripts, configs, docs, and API/server helpers.
 - Data bundle: `data/raw/`, `data/processed/`, `data/evaluation_value/`, `data/kag/`, `data/vector_db/academic_5_zvec/`.
@@ -27,7 +51,7 @@ Legacy precomputed candidate files are still supported for debugging, but they a
 
 ## Recommended Demo Entrypoint
 
-Run everything through:
+Install the live dependencies in a Python 3.11+ virtual environment with `.venv/bin/python -m pip install -r requirements.txt`. Extract the runtime release at the project root. The following demo calls external model APIs and may incur charges.
 
 ```bash
 .venv/bin/python scripts/pipeline/run_evalagent_pipeline.py \
@@ -38,6 +62,7 @@ Run everything through:
   --candidate-multiplier 5 \
   --candidate-k-min 50 \
   --value-file data/evaluation_value/full_2500_evaluation_value.jsonl \
+  --use-kag-scoring \
   --run-model-evaluation \
   --eval-limit 20 \
   --overwrite
@@ -217,6 +242,9 @@ Run only reporting on existing results:
 
 ```text
 configs/model_evaluation/      model provider configuration
+scripts/experiments/           offline retrieval ablation and optional E5 encoding
+scripts/kag/                   build, score and compare historical memory
+scripts/api/                   HTTP interface for Dify and Coze
 scripts/evalagent/             requirement parsing and query building
 scripts/reranking/             Zvec retrieval, R_i/V_i fusion, reranking, benchmark build
 scripts/judging/               judging input, auto judge, LLM judge, standards
