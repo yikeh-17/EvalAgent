@@ -2,9 +2,31 @@
 
 在同样的 100 道题预算下，向量相似度衡量题目和需求有多接近。EvalAgent 还考虑目标模型过去错过哪些题、不同模型在哪些题上意见不一致，以及已选题目的覆盖情况。这些信号能否带来更多历史错题，取决于候选池和检索方式。
 
-## 结果
+Historical-Error Hit Rate@100 等于入选的 100 个不同样本 ID 中，历史画像的 `known_error_models` 包含 `qwen_vl_plus` 的数量除以 100。任务和能力匹配分别统计命中至少一个目标标签的题数。
 
-Historical-Error Hit Rate@100 等于入选的 100 个不同样本 ID 中，历史画像的 `known_error_models` 包含 `qwen_vl_plus` 的数量除以 100。分母固定。两列使用同一份 [v2026.07.31](https://github.com/yikeh-17/EvalAgent/releases/tag/v2026.07.31) 历史快照，每列内部固定候选池、查询、向量分数、目标模型和预算。两列的向量模型、查询和数据规模不同，只在列内比较。
+## 主实验 · 按比赛配置复测
+
+**完整方案在 Top-100 中找回 41 道已知错题，纯向量检索找回 24 道。** 本次重新生成查询向量和候选列表，结果与[比赛记录](evalagent_kag_full_effect_validation.md)中的 41.0% 一致。历史记录里的 28.0% 对应关闭 KAG 的融合重排方案。
+
+查询为「我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算100条。」使用原需求解析器和查询构造器，调用一次 `qwen3-vl-embedding` 生成 1,024 维查询向量。Zvec 0.9.0 从 [v2026.07.31](https://github.com/yikeh-17/EvalAgent/releases/tag/v2026.07.31) 发布的 2,500 条图文索引中召回 500 条。所有方法从同一份[候选分数](../reports/ablation/zvec_scores.json)中选 100 条。随机组衡量的是召回池内的随机选择。
+
+| 选题方法 | Historical-Error Hit Rate@100 | 匹配目标任务 | 匹配目标能力 |
+|---|---:|---:|---:|
+| Random Sampling，100 个种子 | 33.02% ± 3.81% | — | — |
+| Embedding Similarity-only | 24.0% | 60 | 91 |
+| 仅语义分数 + 去重和多样性重排 | 24.0% | 59 | 89 |
+| 语义 + 评测价值 + 重排，关闭 KAG | 28.0% | 58 | 94 |
+| Full EvalAgent | **41.0%** | 55 | 93 |
+
+候选中有 167 道历史错题，占 33.4%。纯向量组的 100 道题全部来自 QCalEval。完整方案选出 95 道 QCalEval，命中其中 38 道历史错题，另外 3 道历史错题来自 ScienceQA。相对纯向量，完整方案多命中 17 道历史错题，目标任务精确匹配减少 5 道，目标能力匹配增加 2 道。
+
+与关闭 KAG 相比，完整方案保留 87 道题，换入的 13 道全部是历史错题，换出的 13 道都曾答对。比赛原脚本单独运行后，两组的 100 个 ID 及排序均与重放一致。[逐项结果和随机种子](../reports/ablation/zvec.json)可供核对。两组语义权重也有变化，不能把全部增量归因于单个记忆特征。
+
+本次复核的是历史错题找回率。排序使用了同一份历史信息，无法从这项实验推断模型遇到新题时会错多少。未重新运行目标模型和裁判。原运行目录未随数据包发布，无法确认每道题都与当时相同。
+
+## 补充实验 · 候选池与向量模型的影响
+
+下表两列与主实验使用同一份 [v2026.07.31](https://github.com/yikeh-17/EvalAgent/releases/tag/v2026.07.31) 历史快照，每列内部固定候选池、查询、向量分数、目标模型和预算。两列的向量模型、查询和数据规模不同，只在列内比较。
 
 | 选择方法 | Academic-5 全量 2,500 条 · E5 文本向量 | Pilot 250 条 · Qwen3-VL 图文向量 |
 |---|---:|---:|
@@ -21,7 +43,7 @@ Historical-Error Hit Rate@100 等于入选的 100 个不同样本 ID 中，历�
 
 ## 实验设置
 
-全量实验沿用比赛需求「我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算100条。」用原解析器生成查询，以 [multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78) 编码查询和各题的 `text_for_embedding`。查询和题目分别带 `query: ` 和 `passage: ` 前缀，最多 512 tokens，掩码平均池化后 L2 归一化，取余弦相似度。五个数据集各 500 条，全池 892 道历史错题。
+全量文本实验沿用比赛需求「我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算100条。」用原解析器生成查询，以 [multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78) 编码查询和各题的 `text_for_embedding`。查询和题目分别带 `query: ` 和 `passage: ` 前缀，最多 512 tokens，掩码平均池化后 L2 归一化，取余弦相似度。五个数据集各 500 条，全池 892 道历史错题。
 
 Pilot 直接读取仓库保存的 250 条 `qwen3-vl-embedding` 余弦分数。原查询关注趋势分析、参数提取和实验状态判断，文本内写有 50 条预算。保留原文本以匹配缓存，选题时统一指定 100 条。每个数据集各 50 条，全池 91 道历史错题。
 
@@ -31,14 +53,13 @@ Pilot 直接读取仓库保存的 250 条 `qwen3-vl-embedding` 余弦分数。�
 4. 关闭 KAG 时使用 0.80 R_i + 0.20 V_i。V_i = 4p(1−p)，p 为四个模型的通过率。
 5. 完整方案使用比赛权重 0.65 R_i + 0.20 V_i + 0.15 K_i。K_i 融合历史价值、模型弱点、判题可靠性、需求匹配及元数据完整性。所有结果均使用比赛默认权重。
 
-[此前的 41.0%](evalagent_kag_full_effect_validation.md) 来自另一轮动态 Zvec 检索，旧对照 28.0% 已含 V_i 和重排。发布包有索引和历史画像，但没有那次运行的完整候选分数。上表单独报告新结果，不用旧数字填表。
-
 ## 离线复现
 
 在仓库根目录用 Python 3.11+ 执行。重放只依赖标准库。
 
 ```bash
 python -m scripts.experiments.retrieval_ablation
+python -m scripts.experiments.retrieval_ablation --scores reports/ablation/e5_scores.json
 python -m scripts.experiments.retrieval_ablation --pilot
 python -m unittest discover -s tests -v
 ```
@@ -69,5 +90,5 @@ python scripts/pipeline/run_evalagent_pipeline.py \
   --requirement "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算100条。" \
   --candidate-source zvec --benchmark-selection-mode ranked --use-kag-scoring
 python -m scripts.experiments.retrieval_ablation \
-  --zvec-run data/evaluation_runs/quantum_ablation --output reports/ablation/zvec.json
+  --zvec-run data/evaluation_runs/quantum_ablation --output /tmp/zvec_rerun.json
 ```
