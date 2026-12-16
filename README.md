@@ -2,6 +2,31 @@
 
 EvalAgent turns a natural-language evaluation request into a customized multimodal academic benchmark, runs target models, judges answers, and produces diagnostic reports.
 
+## Held-out error discovery
+
+With a budget of 50 questions, EvalAgent's diagnosis preset found **28.60 previously hidden errors** on average, compared with **22.65 for embedding similarity**. That amounts to an 11.9 percentage point gain in error rate across 20 held-out evaluations of `qwen_vl_plus`.
+
+Could feedback cut the question budget in half? In this experiment, 50 adaptive questions found 28.30 errors, while 100 questions ranked with the original weights found 47.55. The fixed diagnosis preset performed best at 50.
+
+| Selection method | Mean errors in 50 questions | Mean errors in 100 questions |
+|---|---:|---:|
+| Random sampling | 19.66 | 39.38 |
+| Embedding similarity | 22.65 | 43.65 |
+| Original weights | 25.05 | 47.55 |
+| Diagnosis weights | **28.60** | 47.50 |
+| Diagnosis weights with feedback | 28.30 | **48.35** |
+
+We grouped 500 candidates by source, image content and question text, then built memory from training groups only. The agent chooses 20 questions first and sees judgments only after locking each batch. These results cover one query and one target model. Diagnosis weights improved error discovery at the cost of fewer exact task matches.
+
+[Held-out study and limitations](docs/held_out_discovery.md) · [Results and example trace](reports/discovery/results.json)
+
+Replay with Python 3.11+ and the standard library. The second command writes an English report and a JSON trace into a new directory.
+
+```bash
+python -m scripts.experiments.held_out
+python -m scripts.pipeline.run_adaptive --output-dir data/evaluation_runs/discovery_demo
+```
+
 ## Retrieval ablation
 
 EvalAgent retrieved **41 known errors in 100 selections**, compared with 24 for embedding similarity alone. We embedded one quantum experiment analysis request with `qwen3-vl-embedding`, retrieved 500 candidates from the 2,500-item Academic-5 index with Zvec, then compared selection methods on those same 500 items. The target was `qwen_vl_plus`.
@@ -14,7 +39,7 @@ EvalAgent retrieved **41 known errors in 100 selections**, compared with 24 for 
 | Relevance + evaluation value + reranking | 28.0% |
 | Full EvalAgent with historical memory | **41.0%** |
 
-The full method recovered 17 additional historical errors over similarity alone, with five fewer exact task tag matches. The historical labels also inform ranking. This measures rediscovery of known failures on one query. Generalization to unseen errors remains untested. Two supplementary experiments show how results vary with the candidate pool and encoder.
+The full method recovered 17 additional historical errors over similarity alone, with five fewer exact task tag matches. The historical labels also inform ranking. This measures rediscovery of known failures on one query. Two supplementary experiments show how results vary with the candidate pool and encoder.
 
 [Study design and limitations](docs/retrieval_ablation.md) · [Qwen-VL + Zvec results](reports/ablation/zvec.json) · [Frozen scores](reports/ablation/zvec_scores.json)
 
@@ -106,7 +131,7 @@ The default pipeline is:
 16. Write `quality_status.json`.
 
 This means changing `--requirement` changes the retrieval query, Zvec candidates, `R_i`, fused ranking, and final benchmark.
-When KAG is enabled, the selected samples are also influenced by historical weakness and error-pattern memory.
+When KAG is enabled, the selected samples are also influenced by historical weakness and error-pattern memory. Add `--weight-policy auto` to choose a preset from the request, or set `general`, `diagnosis` or `exploration` explicitly. These options enable KAG. The [adaptive runner](docs/held_out_discovery.md#run-the-agent) uses separate train-only memory for held-out evaluation.
 
 ---
 
