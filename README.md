@@ -4,31 +4,30 @@ EvalAgent turns a natural-language evaluation request into a customized multimod
 
 ## Retrieval ablation
 
-How many of the 100 selected examples were previously answered incorrectly by `qwen_vl_plus`? The same frozen history, candidate pool, query and selection budget are used within each column.
+EvalAgent retrieved **41 known errors in 100 selections**, compared with 24 for embedding similarity alone. We embedded one quantum experiment analysis request with `qwen3-vl-embedding`, retrieved 500 candidates from the 2,500-item Academic-5 index with Zvec, then compared selection methods on those same 500 items. The target was `qwen_vl_plus`.
 
-| Historical-Error Hit Rate@100 | Academic-5 · 2,500 · E5 text | Pilot · 250 · Qwen3-VL multimodal |
-|---|---:|---:|
-| Random sampling, 100 seeds (mean ± sample SD) | 35.35% ± 4.43% | 36.38% ± 3.71% |
-| Embedding similarity only | 31.0% | 39.0% |
-| Embedding + diversity reranking | 31.0% | 28.0% |
-| Relevance + evaluation value + reranking | 43.0% | 35.0% |
-| Full EvalAgent with historical memory | **55.0%** | 38.0% |
+| Selection method | Historical-Error Hit Rate@100 |
+|---|---:|
+| Random sampling, 100 seeds (mean ± sample SD) | 33.02% ± 3.81% |
+| Embedding similarity only | 24.0% |
+| Embedding + diversity reranking | 24.0% |
+| Relevance + evaluation value + reranking | 28.0% |
+| Full EvalAgent with historical memory | **41.0%** |
 
-On the full text pool, EvalAgent retrieved 24 more historical errors than vector search. On the multimodal pilot, it retrieved one fewer and increased distinct question texts from 84 to 100. Historical errors inform ranking, so this measures rediscovery of known failures. Generalization to unseen errors remains untested.
+The full method recovered 17 additional historical errors over similarity alone, with five fewer exact task tag matches. The historical labels also inform ranking. This measures rediscovery of known failures on one query. Generalization to unseen errors remains untested. Two supplementary experiments show how results vary with the candidate pool and encoder.
 
-[Experiment design and limitations (中文)](docs/retrieval_ablation.md) · [Full results](reports/ablation/full.json) · [Pilot results](reports/ablation/pilot.json)
+[Study and limitations (中文)](docs/retrieval_ablation.md) · [Qwen-VL + Zvec results](reports/ablation/zvec.json) · [Frozen scores](reports/ablation/zvec_scores.json)
 
 Replay from a clean checkout with Python 3.11+ and the standard library. No API key, images or model downloads are required.
 
 ```bash
 python -m scripts.experiments.retrieval_ablation
-python -m scripts.experiments.retrieval_ablation --pilot
 python -m unittest discover -s tests -v
 ```
 
 ## Skill Bundle vs Data Bundle
 
-The root integrates the [competition code](https://github.com/QW1128/Evalagent/tree/11dba9413e25a00eac31843fa1d7ccd3f69fd668) with the original metadata, pilot artifacts and offline experiments. The [runtime release](https://github.com/yikeh-17/EvalAgent/releases/tag/v2026.07.31) supplies images, the Zvec index, full sample values and history profiles for live retrieval.
+The root integrates the competition code with the original metadata, pilot artifacts and offline experiments. The [runtime release](https://github.com/yikeh-17/EvalAgent/releases/tag/v2026.07.31) supplies images, the Zvec index, full sample values and history profiles for live retrieval.
 
 - Skill bundle: `SKILL.md`, scripts, configs, docs, and API/server helpers.
 - Data bundle: `data/raw/`, `data/processed/`, `data/evaluation_value/`, `data/kag/`, `data/vector_db/academic_5_zvec/`.
