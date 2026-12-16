@@ -271,6 +271,18 @@ def generate_response(
                 DEFAULT_MAX_OUTPUT_TOKENS,
             )
         )
+        temperature = float(
+            model_config.get(
+                "temperature",
+                0,
+            )
+        )
+        top_p = float(
+            model_config.get(
+                "top_p",
+                1,
+            )
+        )
 
         disable_thinking = bool(
             model_config.get(
@@ -321,6 +333,8 @@ def generate_response(
                     }
                 ],
                 max_tokens=max_output_tokens,
+                temperature=temperature,
+                top_p=top_p,
                 extra_body=build_extra_body(
                     disable_thinking
                 ),

@@ -117,6 +117,18 @@ def generate_response(
                 512,
             )
         )
+        temperature = float(
+            model_config.get(
+                "temperature",
+                0,
+            )
+        )
+        top_p = float(
+            model_config.get(
+                "top_p",
+                1,
+            )
+        )
 
         enable_thinking = bool(
             model_config.get(
@@ -152,7 +164,8 @@ def generate_response(
                 }
             ],
             max_tokens=max_output_tokens,
-            temperature=0,
+            temperature=temperature,
+            top_p=top_p,
             extra_body={
                 "enable_thinking": enable_thinking,
             },
