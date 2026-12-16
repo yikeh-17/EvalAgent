@@ -32,9 +32,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,10 @@ DEFAULT_COMMON_CONFIG = (
 DEFAULT_OUTPUT_ROOT = (
     PROJECT_ROOT
     / "data/benchmark_evaluation/runs"
+)
+
+DEFAULT_RUNTIME_METRICS_FILE = (
+    "runtime_metrics.json"
 )
 
 
@@ -184,9 +189,21 @@ def build_output_paths(
             judging_dir
             / f"{model_key}_auto_judged.jsonl"
         ),
+        "auto_judge_audit": (
+            judging_dir
+            / f"{model_key}_auto_judge_audit.json"
+        ),
         "llm_judged": (
             judging_dir
             / f"{model_key}_llm_judged.jsonl"
+        ),
+        "llm_judge_cache_stats": (
+            judging_dir
+            / f"{model_key}_llm_judge_cache_stats.json"
+        ),
+        "prediction_cache_stats": (
+            prediction_dir
+            / f"{model_key}_prediction_cache_stats.json"
         ),
         "summary": (
             results_dir
@@ -232,6 +249,30 @@ def remove_old_prediction_files(
             continue
 
         path.unlink()
+
+
+def build_limited_benchmark(
+    benchmark: Path,
+    limit: int | None,
+    run_dir: Path,
+) -> Path:
+    if limit is None:
+        return benchmark
+    limited_path = run_dir / f"benchmark_eval_n{limit}.jsonl"
+    selected_lines: list[str] = []
+    with benchmark.open("r", encoding="utf-8") as file:
+        for line in file:
+            if line.strip():
+                selected_lines.append(line)
+            if len(selected_lines) >= limit:
+                break
+    if len(selected_lines) < limit:
+        raise ValueError(
+            f"Requested --limit {limit}, but benchmark only has "
+            f"{len(selected_lines)} non-empty rows: {benchmark}"
+        )
+    limited_path.write_text("".join(selected_lines), encoding="utf-8")
+    return limited_path
 
 
 def print_final_result(
@@ -299,6 +340,17 @@ def print_final_result(
         )
 
 
+def write_runtime_metrics(
+    path: Path,
+    metrics: dict[str, Any],
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
@@ -350,6 +402,45 @@ def main() -> None:
         help=(
             "Only evaluate the first N samples. "
             "Use this for smoke testing."
+        ),
+    )
+
+    parser.add_argument(
+        "--prediction-workers",
+        type=int,
+        default=1,
+        help=(
+            "Number of concurrent workers for model prediction. "
+            "Use 1 for the legacy serial behavior."
+        ),
+    )
+
+    parser.add_argument(
+        "--judge-workers",
+        type=int,
+        default=1,
+        help=(
+            "Number of concurrent workers for LLM judging "
+            "cache-miss rows. Use 1 for the legacy serial behavior."
+        ),
+    )
+
+    parser.add_argument(
+        "--prediction-cache-dir",
+        type=Path,
+        default=None,
+        help=(
+            "Directory for cross-run prediction cache. "
+            "Defaults to common_config.prediction_cache_dir."
+        ),
+    )
+
+    parser.add_argument(
+        "--disable-prediction-cache",
+        action="store_true",
+        help=(
+            "Disable cross-run prediction cache. Use this for "
+            "fresh repeated stability tests."
         ),
     )
 
@@ -414,13 +505,14 @@ def main() -> None:
             "--limit must be greater than 0."
         )
 
-    if (
-        not args.skip_llm_judge
-        and not os.getenv("DASHSCOPE_API_KEY")
-    ):
-        raise RuntimeError(
-            "DASHSCOPE_API_KEY is not set. "
-            "It is required for LLM judging."
+    if args.prediction_workers <= 0:
+        raise ValueError(
+            "--prediction-workers must be greater than 0."
+        )
+
+    if args.judge_workers <= 0:
+        raise ValueError(
+            "--judge-workers must be greater than 0."
         )
 
     paths = build_output_paths(
@@ -430,15 +522,41 @@ def main() -> None:
 
     prepare_directories(paths)
 
+    runtime_metrics_path = (
+        output_root
+        / args.model_key
+        / DEFAULT_RUNTIME_METRICS_FILE
+    )
+    runtime_metrics: dict[str, Any] = {
+        "run_type": "model_evaluation_pipeline",
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "model_key": args.model_key,
+        "benchmark": str(benchmark),
+        "output_root": str(output_root),
+        "prediction_workers": args.prediction_workers,
+        "judge_workers": args.judge_workers,
+        "steps": {},
+        "counters": {},
+    }
+    pipeline_start = time.perf_counter()
+
     if args.overwrite:
         remove_old_prediction_files(
             prediction_dir=paths["prediction_dir"],
             keep_path=paths["prediction"],
         )
 
+    evaluation_benchmark = build_limited_benchmark(
+        benchmark=benchmark,
+        limit=args.limit,
+        run_dir=paths["run_dir"],
+    )
+    runtime_metrics["evaluation_benchmark"] = str(evaluation_benchmark)
+
     python_executable = sys.executable
 
     # Step 1: target model inference
+    step_start = time.perf_counter()
     if not args.skip_inference:
         model_command = [
             python_executable,
@@ -450,18 +568,25 @@ def main() -> None:
             "--model-key",
             args.model_key,
             "--input",
-            str(benchmark),
+            str(evaluation_benchmark),
             "--output",
             str(paths["prediction"]),
+            "--workers",
+            str(args.prediction_workers),
+            "--cache-stats-output",
+            str(paths["prediction_cache_stats"]),
         ]
 
-        if args.limit is not None:
+        if args.prediction_cache_dir is not None:
             model_command.extend(
                 [
-                    "--limit",
-                    str(args.limit),
+                    "--prediction-cache-dir",
+                    str(args.prediction_cache_dir.resolve()),
                 ]
             )
+
+        if args.disable_prediction_cache:
+            model_command.append("--disable-prediction-cache")
 
         if args.overwrite:
             model_command.append("--overwrite")
@@ -481,10 +606,41 @@ def main() -> None:
             "Skipping model inference and reusing:",
             paths["prediction"],
         )
+    runtime_metrics["steps"]["model_prediction_seconds"] = round(
+        time.perf_counter() - step_start,
+        3,
+    )
 
     prediction_count = count_jsonl_rows(
         paths["prediction"]
     )
+    runtime_metrics["counters"]["prediction_count"] = prediction_count
+    if paths["prediction_cache_stats"].exists():
+        try:
+            prediction_cache_stats = read_json(
+                paths["prediction_cache_stats"]
+            )
+            runtime_metrics["counters"].update(
+                {
+                    "prediction_cache_enabled": prediction_cache_stats.get(
+                        "cache_enabled"
+                    ),
+                    "prediction_cache_hits": prediction_cache_stats.get(
+                        "cache_hits"
+                    ),
+                    "prediction_cache_misses": prediction_cache_stats.get(
+                        "cache_misses"
+                    ),
+                    "prediction_cache_hit_rate": prediction_cache_stats.get(
+                        "cache_hit_rate"
+                    ),
+                    "prediction_cache_writes": prediction_cache_stats.get(
+                        "cache_writes"
+                    ),
+                }
+            )
+        except Exception:
+            pass
 
     if prediction_count == 0:
         raise RuntimeError(
@@ -493,12 +649,13 @@ def main() -> None:
         )
 
     # Step 2: build judging input
+    step_start = time.perf_counter()
     run_command(
         [
             python_executable,
             str(BUILD_JUDGING_INPUT_SCRIPT),
             "--pilot-file",
-            str(benchmark),
+            str(evaluation_benchmark),
             "--prediction-dir",
             str(paths["prediction_dir"]),
             "--output",
@@ -506,8 +663,13 @@ def main() -> None:
         ],
         "Step 2/5: Building judging input",
     )
+    runtime_metrics["steps"]["build_judging_input_seconds"] = round(
+        time.perf_counter() - step_start,
+        3,
+    )
 
     # Step 3: automatic judging
+    step_start = time.perf_counter()
     run_command(
         [
             python_executable,
@@ -516,11 +678,44 @@ def main() -> None:
             str(paths["judging_input"]),
             "--output",
             str(paths["auto_judged"]),
+            "--audit-output",
+            str(paths["auto_judge_audit"]),
         ],
         "Step 3/5: Running automatic judge",
     )
+    runtime_metrics["steps"]["auto_judge_seconds"] = round(
+        time.perf_counter() - step_start,
+        3,
+    )
+    if paths["auto_judge_audit"].exists():
+        try:
+            auto_audit = read_json(
+                paths["auto_judge_audit"]
+            )
+            runtime_metrics["counters"].update(
+                {
+                    "auto_judge_resolved_rows": auto_audit.get(
+                        "auto_resolved_rows"
+                    ),
+                    "auto_judge_pending_rows": auto_audit.get(
+                        "pending_llm_judge_rows"
+                    ),
+                    "auto_judge_method_counts": auto_audit.get(
+                        "judge_method_counts"
+                    ),
+                    "auto_judge_pending_by_dataset": auto_audit.get(
+                        "pending_by_dataset"
+                    ),
+                    "auto_judge_pending_by_task_type": auto_audit.get(
+                        "pending_by_task_type"
+                    ),
+                }
+            )
+        except Exception:
+            pass
 
     # Step 4: LLM judging
+    step_start = time.perf_counter()
     if args.skip_llm_judge:
         summary_input = paths["auto_judged"]
 
@@ -537,6 +732,10 @@ def main() -> None:
             str(paths["auto_judged"]),
             "--output",
             str(paths["llm_judged"]),
+            "--cache-stats-output",
+            str(paths["llm_judge_cache_stats"]),
+            "--workers",
+            str(args.judge_workers),
         ]
 
         if args.overwrite:
@@ -548,8 +747,42 @@ def main() -> None:
         )
 
         summary_input = paths["llm_judged"]
+    runtime_metrics["steps"]["llm_judge_seconds"] = round(
+        time.perf_counter() - step_start,
+        3,
+    )
+    runtime_metrics["counters"]["judged_count"] = count_jsonl_rows(
+        summary_input
+    )
+    if paths["llm_judge_cache_stats"].exists():
+        try:
+            cache_stats = read_json(
+                paths["llm_judge_cache_stats"]
+            )
+            runtime_metrics["counters"].update(
+                {
+                    "llm_judge_cache_enabled": cache_stats.get(
+                        "cache_enabled"
+                    ),
+                    "llm_judge_cache_hits": cache_stats.get(
+                        "cache_hits"
+                    ),
+                    "llm_judge_cache_misses": cache_stats.get(
+                        "cache_misses"
+                    ),
+                    "llm_judge_cache_hit_rate": cache_stats.get(
+                        "cache_hit_rate"
+                    ),
+                    "llm_judge_fresh_calls": cache_stats.get(
+                        "fresh_judge_calls"
+                    ),
+                }
+            )
+        except Exception:
+            pass
 
     # Step 5: result summary
+    step_start = time.perf_counter()
     run_command(
         [
             python_executable,
@@ -565,11 +798,40 @@ def main() -> None:
         ],
         "Step 5/5: Summarizing evaluation results",
     )
+    runtime_metrics["steps"]["summarize_seconds"] = round(
+        time.perf_counter() - step_start,
+        3,
+    )
 
     print_final_result(
         summary_path=paths["summary"],
         paths=paths,
     )
+
+    runtime_metrics["steps"]["total_seconds"] = round(
+        time.perf_counter() - pipeline_start,
+        3,
+    )
+    runtime_metrics["finished_at"] = datetime.now().isoformat(timespec="seconds")
+    try:
+        summary = read_json(paths["summary"])
+        overall = summary.get("overall", {})
+        review_status = summary.get("review_status", {})
+        runtime_metrics["counters"].update(
+            {
+                "summary_total": overall.get("total"),
+                "summary_valid": overall.get("valid"),
+                "summary_correct": overall.get("correct"),
+                "summary_incorrect": overall.get("incorrect"),
+                "summary_unresolved": overall.get("unresolved"),
+                "review_pending_count": review_status.get("pending_count"),
+            }
+        )
+    except Exception:
+        pass
+
+    write_runtime_metrics(runtime_metrics_path, runtime_metrics)
+    print("Runtime metrics:", runtime_metrics_path)
 
 
 if __name__ == "__main__":

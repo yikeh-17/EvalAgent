@@ -371,6 +371,11 @@ def build_case_record(row: dict[str, Any]) -> dict[str, Any]:
             or row.get("reason")
             or row.get("llm_judge_reason")
         ),
+        "evaluation_standard": row.get("evaluation_standard"),
+        "metric_name": row.get("metric_name"),
+        "metric_source": row.get("metric_source"),
+        "numeric_tolerance": row.get("numeric_tolerance"),
+        "diagnostic_dimensions": row.get("diagnostic_dimensions"),
         "status": row.get("status"),
         "error": row.get("error"),
     }
@@ -494,6 +499,21 @@ def main() -> None:
         for row in rows
     )
 
+    evaluation_standards = Counter(
+        normalize_text(row.get("evaluation_standard"))
+        for row in rows
+    )
+
+    metric_names = Counter(
+        normalize_text(row.get("metric_name"))
+        for row in rows
+    )
+
+    metric_sources = Counter(
+        normalize_text(row.get("metric_source"))
+        for row in rows
+    )
+
     summary = {
         "input_file": str(args.input.resolve()),
         "model_keys": model_keys,
@@ -522,6 +542,15 @@ def main() -> None:
     
         "judge_method_distribution": dict(
             judge_methods.most_common()
+        ),
+        "evaluation_standard_distribution": dict(
+            evaluation_standards.most_common()
+        ),
+        "metric_name_distribution": dict(
+            metric_names.most_common()
+        ),
+        "metric_source_distribution": dict(
+            metric_sources.most_common()
         ),
         "by_dataset": compute_group_metrics(
             rows,
