@@ -53,7 +53,7 @@ curl http://127.0.0.1:18080/health
 curl -X POST http://127.0.0.1:18080/run_evalagent \
   -H 'Content-Type: application/json' \
   -d '{
-    "requirement": "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算5条。",
+    "requirement": "Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 5 examples.",
     "benchmark_size": 5,
     "run_model_evaluation": false,
     "wait": true
@@ -68,7 +68,7 @@ Only use this when the target provider key is set in the service environment.
 curl -X POST http://127.0.0.1:18080/run_evalagent \
   -H 'Content-Type: application/json' \
   -d '{
-    "requirement": "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算5条。",
+    "requirement": "Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 5 examples.",
     "benchmark_size": 5,
     "model_key": "qwen_vl_plus",
     "run_model_evaluation": true,
@@ -86,7 +86,7 @@ Use this when the Dify HTTP node has a short timeout:
 
 ```json
 {
-  "requirement": "我想评测量子实验图理解，预算20条。",
+  "requirement": "Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 20 examples.",
   "benchmark_size": 20,
   "run_model_evaluation": false,
   "wait": false

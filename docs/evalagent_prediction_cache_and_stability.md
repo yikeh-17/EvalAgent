@@ -1,56 +1,14 @@
-# EvalAgent Prediction Cache 与稳定性评测说明
+# Prediction caching and stability
 
-记录日期：2026-07-22
+On July 22, 2026, two evaluations of `qwen_vl_plus` on the same 100 examples yielded 81% and 72% accuracy. Prediction text changed for 99 examples and correctness changed for 19. Identical predictions never received conflicting correctness labels in this comparison.
 
-## 1. 为什么要做
+For reproducible demos, reuse cached predictions. To measure variation, disable prediction caching and repeat the same benchmark three to five times. Keep the prompt, model configuration and judge settings fixed.
 
-同一批 benchmark 样本在两次 `qwen_vl_plus` 评测中出现：
+## Prediction cache
 
-```text
-81% -> 72%
-```
+The cache stores successful model outputs. Reference answers and judgments are separate. The key incorporates the sample and pilot IDs, dataset, question, choices, image and prompt hashes, model key, model configuration and provider.
 
-进一步检查发现：
-
-```text
-benchmark overlap: 100/100
-prediction_changed_count: 99/100
-correctness_flip_count: 19/100
-same_prediction_but_judgment_changed: 0/100
-```
-
-这说明主要问题不是样本变化，而是模型重新预测时输出发生漂移。
-
-## 2. Prediction Cache 的作用
-
-Prediction cache 保存的是：
-
-```text
-同一模型在同一输入下生成过的 prediction
-```
-
-它不是标准答案，也不是判分结果。
-
-缓存键包含：
-
-```text
-sample_id
-pilot_id
-dataset_name
-question
-choices
-image_hash
-prompt_hash
-model_key
-model_config
-provider
-```
-
-缓存只保存成功预测，不保存失败预测。
-
-## 3. 默认行为
-
-`configs/model_evaluation/common.json` 默认启用：
+The defaults in `configs/model_evaluation/common.json` are:
 
 ```json
 {
@@ -59,241 +17,74 @@ provider
 }
 ```
 
-正常跑 pipeline 时，会自动使用 prediction cache。
+Look for `model_evaluation/<model_key>/predictions/<model_key>_prediction_cache_stats.json` under the run directory. It contains the enabled flag, hits, misses, writes and hit rate. The pipeline also records cache use in `runtime_metrics.json`.
 
-## 4. 关闭缓存
+## Collect fresh predictions
 
-如果要做模型稳定性实验，需要强制重新调用模型：
+Use a unique run ID for each repetition. This example calls external services. Confirm that the sample IDs match across runs before interpreting accuracy changes.
 
 ```bash
 .venv/bin/python scripts/pipeline/run_evalagent_pipeline.py \
   --run-id stability_fresh_run_1 \
-  --requirement "我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算20条。" \
-  --benchmark-size 20 \
-  --candidate-source zvec \
-  --benchmark-selection-mode ranked \
-  --run-model-evaluation \
-  --prediction-workers 4 \
-  --judge-workers 4 \
-  --disable-prediction-cache \
-  --overwrite
+  --requirement "Evaluate quantum experiment plots with a focus on trend analysis, parameter extraction and scientific reasoning. Budget: 20 examples." \
+  --benchmark-size 20 --candidate-source zvec \
+  --benchmark-selection-mode ranked --run-model-evaluation \
+  --prediction-workers 4 --judge-workers 4 --disable-prediction-cache
 ```
 
-## 5. Cache 统计文件
+## Compare completed runs
 
-每次模型预测会输出：
-
-```text
-model_evaluation/<model_key>/predictions/<model_key>_prediction_cache_stats.json
-```
-
-其中包含：
-
-```text
-cache_enabled
-cache_hits
-cache_misses
-cache_writes
-cache_hit_rate
-```
-
-主 pipeline 的 `runtime_metrics.json` 也会记录 prediction cache 命中情况。
-
-## 6. 稳定性分析脚本
-
-新增脚本：
-
-```text
-scripts/benchmark_evaluation/03_analyze_prediction_stability.py
-```
-
-作用：
-
-```text
-比较多个已完成 run 的 judged 结果，计算模型回答稳定性。
-```
-
-示例：
+Replace the archived directory names below with your own run IDs. The analysis reads judged outputs.
 
 ```bash
+runs=data/evaluation_runs
+out="$runs/prediction_stability_qwen_ranked_81_vs_72"
 .venv/bin/python scripts/benchmark_evaluation/03_analyze_prediction_stability.py \
   --model-key qwen_vl_plus \
-  --run-dirs \
-    data/evaluation_runs/qwen_vl_plus_ranked_prompt_100 \
-    data/evaluation_runs/kag_eval_baseline_dedup_100 \
-  --json-output data/evaluation_runs/prediction_stability_qwen_ranked_81_vs_72/stability_report.json \
-  --markdown-output data/evaluation_runs/prediction_stability_qwen_ranked_81_vs_72/stability_report.md
+  --run-dirs "$runs/qwen_vl_plus_ranked_prompt_100" "$runs/kag_eval_baseline_dedup_100" \
+  --json-output "$out/stability_report.json" \
+  --markdown-output "$out/stability_report.md"
 ```
 
-## 7. 稳定性指标
+| Metric | Meaning | July comparison |
+|---|---|---:|
+| Common sample count | Samples shared by the runs | 100 |
+| Prediction flip rate | Answer text differed across runs | 99% |
+| Correctness flip rate | At least one correct and one incorrect result | 19% |
+| Same prediction with different correctness | Identical answer text received conflicting labels | 0% |
+| Majority vote accuracy | Correctness by majority vote | 67% |
+| Best-case accuracy | At least one correct attempt | 86% |
+| Worst-case accuracy | Every attempt correct | 67% |
+| Pairwise prediction agreement | Fraction of matching prediction pairs | 1% |
 
-报告包含：
+Inspect `unstable_samples` alongside these rates. A wording change alone may leave the answer correct.
 
-```text
-prediction_flip_rate
-correctness_flip_rate
-same_prediction_but_correctness_flip_rate
-majority_vote_accuracy
-best_case_accuracy
-worst_case_accuracy
-pairwise_prediction_agreement
-unstable_samples
-```
+## Check cache reuse on one item
 
-解释：
-
-- `prediction_flip_rate`：同一样本多次预测文本发生变化的比例。
-- `correctness_flip_rate`：同一样本多次评测出现有时对、有时错的比例。
-- `same_prediction_but_correctness_flip_rate`：同一 prediction 被不同判分的比例。
-- `best_case_accuracy`：只要某次答对就算对。
-- `worst_case_accuracy`：所有重复都答对才算对。
-- `majority_vote_accuracy`：多数投票后的准确率。
-
-## 8. 使用建议
-
-正式演示和报告：
-
-```text
-启用 prediction cache
-```
-
-稳定性研究：
-
-```text
-关闭 prediction cache，重复跑 3 次或 5 次
-```
-
-最终报告建议同时展示：
-
-```text
-accuracy
-prediction stability
-correctness flip rate
-unstable sample cases
-```
-
-## 9. 本次验证结果
-
-### 9.1 稳定性分析验证
-
-对比：
-
-```text
-data/evaluation_runs/qwen_vl_plus_ranked_prompt_100
-data/evaluation_runs/kag_eval_baseline_dedup_100
-```
-
-输出：
-
-```text
-data/evaluation_runs/prediction_stability_qwen_ranked_81_vs_72/stability_report.json
-data/evaluation_runs/prediction_stability_qwen_ranked_81_vs_72/stability_report.md
-```
-
-结果：
-
-```text
-common_sample_count: 100
-prediction_flip_rate: 0.99
-correctness_flip_rate: 0.19
-same_prediction_but_correctness_flip_rate: 0.0
-majority_vote_accuracy: 0.67
-best_case_accuracy: 0.86
-worst_case_accuracy: 0.67
-pairwise_prediction_agreement: 0.01
-```
-
-结论：
-
-```text
-81% -> 72% 的差异主要来自模型 prediction 重新生成后的漂移，
-不是 benchmark 样本变化，也不是同一 prediction 被 judge 改判。
-```
-
-### 9.2 Prediction cache smoke
-
-第一次运行 1 条样本：
-
-```text
-cache_hits: 0
-cache_misses: 1
-cache_writes: 1
-```
-
-第二次运行同一条样本：
-
-```text
-cache_hits: 1
-cache_misses: 0
-cache_writes: 0
-```
-
-说明 prediction cache 已经能够跨 run 命中。
-
-### 9.3 直接评测 pipeline 的 limit 修复
-
-修复后直接运行：
+The first smoke run recorded one miss and one write. The second recorded one hit, zero misses and zero writes. The direct pipeline also respected `--limit 1`, producing one valid, correct prediction. Both prediction and judge cache hit rates were 100% on the repeated run.
 
 ```bash
+runs=data/evaluation_runs
 .venv/bin/python scripts/benchmark_evaluation/02_run_evaluation_pipeline.py \
-  --benchmark data/evaluation_runs/kag_eval_baseline_dedup_100/benchmark/benchmark_n100.jsonl \
+  --benchmark "$runs/kag_eval_baseline_dedup_100/benchmark/benchmark_n100.jsonl" \
   --config configs/model_evaluation/qwen_models.json \
   --common-config configs/model_evaluation/common.json \
-  --model-key qwen_vl_plus \
-  --output-root data/evaluation_runs/prediction_cache_pipeline_smoke_fixed/model_evaluation \
-  --limit 1 \
-  --prediction-workers 1 \
-  --judge-workers 1 \
-  --overwrite
+  --model-key qwen_vl_plus --limit 1 --prediction-workers 1 --judge-workers 1 \
+  --output-root "$runs/prediction_cache_pipeline_smoke_fixed/model_evaluation"
 ```
 
-结果：
+## Add stability results to the diagnostic report
 
-```text
-Benchmark samples: 1
-Prediction rows: 1
-Valid: 1
-Invalid: 0
-Accuracy: 1.0
-prediction_cache_hit_rate: 1.0
-llm_judge_cache_hit_rate: 1.0
-```
-
-### 9.4 正式诊断报告集成
-
-现在 stability report 可以进入正式诊断报告：
+Pass `--stability-report` to the unified pipeline or use the reporting command below. Attaching an existing report adds the **Prediction Stability** section in Markdown and the `prediction_stability` field in JSON without making another API call.
 
 ```bash
+runs=data/evaluation_runs
+run="$runs/kag_eval_baseline_dedup_100"
+results="$run/model_evaluation/qwen_vl_plus/results"
 .venv/bin/python scripts/reporting/02_run_reporting_pipeline.py \
-  --summary data/evaluation_runs/kag_eval_baseline_dedup_100/model_evaluation/qwen_vl_plus/results/qwen_vl_plus_summary.json \
-  --errors data/evaluation_runs/kag_eval_baseline_dedup_100/model_evaluation/qwen_vl_plus/results/qwen_vl_plus_error_cases.jsonl \
-  --model-key qwen_vl_plus \
-  --output-dir data/evaluation_runs/kag_eval_baseline_dedup_100/reports_with_stability \
-  --recommendation-trace data/evaluation_runs/kag_eval_baseline_dedup_100/recommendation_trace.jsonl \
-  --stability-report data/evaluation_runs/prediction_stability_qwen_ranked_81_vs_72/stability_report.json \
-  --overwrite
-```
-
-也可以在一键 pipeline 中传入：
-
-```text
---stability-report data/evaluation_runs/prediction_stability_qwen_ranked_81_vs_72/stability_report.json
-```
-
-生成的 Markdown 报告会新增：
-
-```text
-## Prediction Stability
-```
-
-生成的 JSON 报告会新增：
-
-```text
-prediction_stability
-```
-
-说明：
-
-```text
-该步骤只合并已有 stability_report.json，不会重新调用模型，也不会额外消耗 API。
+  --summary "$results/qwen_vl_plus_summary.json" \
+  --errors "$results/qwen_vl_plus_error_cases.jsonl" \
+  --model-key qwen_vl_plus --output-dir "$run/reports_with_stability" \
+  --recommendation-trace "$run/recommendation_trace.jsonl" \
+  --stability-report "$runs/prediction_stability_qwen_ranked_81_vs_72/stability_report.json"
 ```

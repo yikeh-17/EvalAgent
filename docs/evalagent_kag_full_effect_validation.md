@@ -1,121 +1,42 @@
-# EvalAgent KAG 完整效果验证记录
+# Historical memory in retrieval and model evaluation
 
-记录日期：2026-07-22
+Competition validation recorded on July 22, 2026
 
-## 1. 验证目标
+EvalAgent selected two 100-item benchmarks for `qwen_vl_plus` using the same request about interpreting quantum experiment plots, with an emphasis on trend analysis, parameter extraction and scientific reasoning. Both runs used dynamic Zvec retrieval, semantic relevance, evaluation value and diversity reranking. The second run also used historical memory (KAG).
 
-验证 KAG 不只是在推荐阶段改变 benchmark 组成，还要看它是否会让最终模型评测更具诊断价值。
+## Selection results
 
-本次采用同一用户需求、同一模型、同一 benchmark size，对比：
+The two benchmarks shared 87 of 100 examples.
 
-```text
-baseline：动态 Zvec + R_i/V_i/F_i，不启用 KAG
-KAG：动态 Zvec + R_i/V_i/K_i/F_i，启用 KAG
-```
+| Metric | KAG disabled | KAG enabled |
+|---|---:|---:|
+| Historical-Error Hit Rate@100 | 28% | 41% |
+| High-confidence historical error rate | 28% | 41% |
+| Mean discrimination score | 0.5317 | 0.5940 |
+| Mean fused score | 0.4744 | 0.5259 |
 
-用户需求：
+The memory-enabled ranking selected more previously missed items. The target ability match rate fell by one percentage point and the task match rate fell by three. The [retrieval ablation study](retrieval_ablation.md) repeats the selection comparison and adds random sampling and pure similarity baselines.
 
-```text
-我想评测量子实验图理解，重点关注趋势分析、参数提取和科学推理，预算100条。
-```
+## Model evaluation results
 
-模型：
+| Metric | KAG disabled | KAG enabled |
+|---|---:|---:|
+| Valid answers | 100/100 | 100/100 |
+| Correct | 72 | 62 |
+| Incorrect | 28 | 38 |
+| Accuracy | 72% | 62% |
+| Quality gate | PASS | PASS |
 
-```text
-qwen_vl_plus
-```
+The historical run recorded 41 known errors in the memory-enabled selection and 38 incorrect answers during inference. These counts answer different questions. A model can answer a previously missed item correctly on a new attempt. The two benchmarks also differ in composition, so the ten-point accuracy gap alone cannot establish a change in model ability.
 
-## 2. 运行目录
+A follow-up experiment could test weights of 0.70 for relevance, 0.20 for evaluation value and 0.10 for memory to study the trade-off between requirement matching and error coverage. The results above use the original settings.
 
-```text
-data/evaluation_runs/kag_eval_baseline_dedup_100
-data/evaluation_runs/kag_eval_enhanced_dedup_100
-data/evaluation_runs/kag_eval_compare_dedup_100
-```
+## Archived run locations
 
-## 3. 推荐阶段 A/B 结果
-
-```text
-overlap: 87/100
-known-error hit rate: 0.28 -> 0.41
-high-confidence historical error rate: 0.28 -> 0.41
-mean discrimination score: 0.5317 -> 0.5940
-mean F_i: 0.4744 -> 0.5259
-```
-
-说明：
-
-KAG 确实把更多历史上能暴露 `qwen_vl_plus` 弱点的样本排到了前面。
-
-## 4. 最终模型评测结果
-
-### Baseline
+The original run directories were external to the published runtime bundle. The following paths identify the reports under `data/evaluation_runs/`.
 
 ```text
-total: 100
-valid: 100
-correct: 72
-incorrect: 28
-accuracy: 0.72
-quality_status: PASS
-```
-
-### KAG
-
-```text
-total: 100
-valid: 100
-correct: 62
-incorrect: 38
-accuracy: 0.62
-quality_status: PASS
-```
-
-## 5. 如何理解准确率下降
-
-KAG 后准确率从 `72%` 降到 `62%`，这不表示系统变差。
-
-本次 KAG 的目标不是让模型得分更高，而是让 benchmark 更有诊断价值。KAG 增加了历史薄弱样本和高区分度样本，因此模型更容易暴露错误。
-
-这说明 KAG 的实际效果是：
-
-```text
-更容易发现 qwen_vl_plus 的弱点
-```
-
-而不是：
-
-```text
-让 qwen_vl_plus 看起来更强
-```
-
-## 6. 当前结论
-
-KAG 在本次完整链路中是有效的：
-
-- 推荐阶段：提高了历史薄弱样本命中率。
-- 评测阶段：让 qwen_vl_plus 暴露出更多错误。
-- 报告阶段：两组 quality_status 均为 PASS，结果可用于诊断分析。
-
-但也需要注意：
-
-- KAG 让 `target ability hit rate` 轻微下降 `0.01`。
-- KAG 让 `target task hit rate` 下降 `0.03`。
-
-后续可以调小 KAG 权重，例如：
-
-```text
-R_i: 0.70
-V_i: 0.20
-K_i: 0.10
-```
-
-以减少对当前用户需求匹配度的影响。
-
-## 7. 关键报告路径
-
-```text
-data/evaluation_runs/kag_eval_baseline_dedup_100/reports/qwen_vl_plus_diagnostic_report.md
-data/evaluation_runs/kag_eval_enhanced_dedup_100/reports/qwen_vl_plus_diagnostic_report.md
-data/evaluation_runs/kag_eval_compare_dedup_100/kag_eval_comparison_report.md
+kag_eval_baseline_dedup_100/reports/qwen_vl_plus_diagnostic_report.md
+kag_eval_enhanced_dedup_100/reports/qwen_vl_plus_diagnostic_report.md
+kag_eval_compare_dedup_100/kag_eval_comparison_report.md
 ```

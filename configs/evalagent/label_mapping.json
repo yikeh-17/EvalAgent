@@ -10,7 +10,9 @@
     "图表推理": "chart_reasoning",
     "科学图表": "chart_reasoning",
     "绘图推理": "plot_reasoning",
-    "曲线图": "plot_reasoning"
+    "曲线图": "plot_reasoning",
+    "quantum experiment": "quantum_physics",
+    "quantum physics": "quantum_physics"
   },
   "task_mapping": {
     "科学视觉问答": "science_visual_qa",
@@ -28,7 +30,10 @@
     "趋势分析": "trend_analysis",
     "图表趋势分析": "chart_trend_analysis",
     "参数提取": "parameter_extraction",
-    "图表问答": "chart_qa"
+    "图表问答": "chart_qa",
+    "scientific reasoning": "scientific_reasoning",
+    "trend analysis": "trend_analysis",
+    "parameter extraction": "parameter_extraction"
   },
   "ability_mapping": {
     "数据提取": "data_extraction",
@@ -55,7 +60,10 @@
     "事实验证": "chart_fact_verification",
     "视觉描述": "visual_description",
     "参数提取": "parameter_extraction",
-    "决策": "decision_making"
+    "决策": "decision_making",
+    "scientific reasoning": "scientific_reasoning",
+    "trend analysis": "trend_analysis",
+    "parameter extraction": "parameter_extraction"
   },
   "difficulty_mapping": {
     "简单": "easy",
